@@ -1,0 +1,128 @@
+:root {
+  --bg: #f5f8f4;
+  --surface: #fff;
+  --text: #1d2b22;
+  --muted: #68776c;
+  --line: #e1e9df;
+  --green: #126b45;
+  --green2: #1b8c5a;
+  --shadow: 0 12px 35px rgba(24, 65, 40, .08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Noto Sans Bengali', Inter, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+}
+
+body.dark {
+  --bg: #111a16;
+  --surface: #1b2821;
+  --text: #edf5ef;
+  --muted: #a8b8ad;
+  --line: #33463a;
+  --green: #72d7a2;
+  --green2: #45b980;
+  --shadow: 0 12px 35px rgba(0, 0, 0, .22);
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@media (max-width: 991.98px) {
+  .navbar .navbar-collapse {
+    max-height: calc(100vh - 5rem);
+    overflow-y: auto;
+  }
+}
+
+body.dark .form-control,
+body.dark .form-select,
+body.dark .input-group-text {
+  background-color: #17251d;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+body.dark .form-control::placeholder {
+  color: var(--muted);
+}
+
+body.dark .form-control:focus,
+body.dark .form-select:focus {
+  background-color: #17251d;
+  color: var(--text);
+}
+
+.site-nav {
+  background: #0b5036;
+  box-shadow: 0 4px 20px #0001;
+}
+
+.site-nav .container {
+  min-width: 0;
+}
+
+.site-nav .navbar-brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+.site-nav .navbar-user-area {
+  flex-shrink: 0;
+}
+
+.site-nav .navbar-collapse {
+  min-width: 0;
+}
+
+.site-nav .navbar-nav {
+  min-width: 0;
+}
+
+@media (min-width: 992px) {
+  .site-nav .navbar-nav {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .site-nav .navbar-brand {
+    font-size: .9rem;
+    margin-right: .25rem;
+  }
+}
+
+main { flex: 1; }
+
+.auth-card,
+.admin-stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.auth-card {
+  max-width: 520px;
+  padding: 1.75rem;
+}
+
+.admin-stat { padding: 1.25rem; }
+
+.muted { color: var(--muted); }
+
+.site-footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
