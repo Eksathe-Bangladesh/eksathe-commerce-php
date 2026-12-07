@@ -64,15 +64,16 @@ require __DIR__ . '/header.php';
   <section class="col-12"><div class="wholesale-panel"><h2 class="h5">কমিশন প্রতিবেদন</h2><p class="mb-0">কমিশনের হার দেওয়া হয়নি; এখানে অনুমানভিত্তিক কমিশন দেখানো হচ্ছে না। সঠিক কমিশন প্রতিবেদনের জন্য ব্যবসার অনুমোদিত হার বা কমিশন-লেজার নির্ধারণ করুন।</p></div></section>
  </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const chartLabels = <?= json_encode($labels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const salesData = <?= json_encode(array_values($salesByDay), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const ordersData = <?= json_encode($statusSummary, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const usersData = <?= json_encode(array_values($usersByDay), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const categoryData = <?= json_encode($topCategories, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+const statusLabels = <?= json_encode($statusLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 new Chart(document.getElementById('salesChart'), {type: 'line', data: {labels: chartLabels, datasets: [{label: 'বিক্রয় (৳)', data: salesData, borderColor: '#16834b', backgroundColor: 'rgba(22,131,75,.12)', fill: true, tension: .25}]}, options: {responsive: true, interaction: {intersect: false, mode: 'index'}}});
-new Chart(document.getElementById('ordersChart'), {type: 'doughnut', data: {labels: ordersData.map(row => <?= json_encode($statusLabels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>[row.status] || row.status), datasets: [{data: ordersData.map(row => Number(row.total)), backgroundColor: ['#f0ad4e','#198754','#20c997','#0d6efd','#6f42c1','#6c757d','#dc3545','#fd7e14']}]}, options: {responsive: true}});
+new Chart(document.getElementById('ordersChart'), {type: 'doughnut', data: {labels: ordersData.map(row => statusLabels[row.status] || row.status), datasets: [{data: ordersData.map(row => Number(row.total)), backgroundColor: ['#f0ad4e','#198754','#20c997','#0d6efd','#6f42c1','#6c757d','#dc3545','#fd7e14']}]}, options: {responsive: true}});
 new Chart(document.getElementById('usersChart'), {type: 'bar', data: {labels: chartLabels, datasets: [{label: 'নতুন অ্যাকাউন্ট', data: usersData, backgroundColor: '#4389d1'}]}, options: {responsive: true}});
 if (document.getElementById('categoriesChart')) new Chart(document.getElementById('categoriesChart'), {type: 'bar', data: {labels: categoryData.map(row => row.category), datasets: [{label: 'নিট বিক্রয় (৳)', data: categoryData.map(row => Number(row.net_sales)), backgroundColor: '#20a47a'}]}, options: {indexAxis: 'y', responsive: true}});
 </script>

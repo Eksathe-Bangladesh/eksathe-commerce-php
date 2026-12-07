@@ -23,8 +23,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT r.*,p.title AS product_title,b.full_name AS buyer_name,o.order_number FROM mp_product_reviews r JOIN mp_products p ON p.id=r.product_id JOIN users b ON b.id=r.buyer_id JOIN orders o ON o.id=r.order_id WHERE p.seller_id=? ORDER BY r.created_at DESC LIMIT 100');
-$stmt->execute([$user['id']]);
+$countStmt = db()->prepare('SELECT COUNT(*) FROM mp_product_reviews r JOIN mp_products p ON p.id=r.product_id WHERE p.seller_id=?');
+$countStmt->execute([(int) $user['id']]);
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT r.*,p.title AS product_title,b.full_name AS buyer_name,o.order_number FROM mp_product_reviews r JOIN mp_products p ON p.id=r.product_id JOIN users b ON b.id=r.buyer_id JOIN orders o ON o.id=r.order_id WHERE p.seller_id=? ORDER BY r.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $reviews = $stmt->fetchAll();
 $pageTitle = 'ক্রেতার মতামত';
 require __DIR__ . '/header.php';
@@ -50,5 +56,6 @@ require __DIR__ . '/header.php';
    <?php endforeach; ?>
   </div>
  <?php endif; ?>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

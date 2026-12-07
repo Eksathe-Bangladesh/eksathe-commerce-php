@@ -99,6 +99,7 @@ function mp_submit_wholesale_quote(int $rfqId, int $sellerId, int $productId): v
             $stmt = $pdo->prepare("INSERT INTO mp_wholesale_quotes (rfq_id,seller_id,product_id,product_title,quantity,unit,unit_price,total_price,status) VALUES (?,?,?,?,?,?,?,?,'pending')");
             $stmt->execute([$rfqId, $sellerId, $productId, $product['title'], $rfq['quantity'], $rfq['unit'], number_format($unitPrice, 2, '.', ''), $totalPrice]);
         }
+        mp_notify((int) $rfq['buyer_id'], $sellerId, 'wholesale_quote', 'RFQ-তে quotation এসেছে', 'আপনার RFQ-তে একজন সরবরাহকারী quotation জমা দিয়েছেন।', 'wholesale-rfq.php?id=' . $rfqId, 'rfq', $rfqId);
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {
@@ -179,6 +180,8 @@ function mp_accept_wholesale_quote(int $rfqId, int $quoteId, int $buyerId): stri
         }
         $stmt = $pdo->prepare('INSERT INTO audit_logs (actor_user_id,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)');
         $stmt->execute([$buyerId, 'wholesale_quote_accepted', 'order', $orderId, json_encode(['rfq_id' => $rfqId, 'quote_id' => $quoteId, 'order_number' => $orderNumber], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+        mp_notify((int) $quote['seller_id'], $buyerId, 'wholesale_order', 'পাইকারি quotation গৃহীত', 'আপনার quotation গ্রহণ করে অর্ডার ' . $orderNumber . ' তৈরি হয়েছে।', 'seller-orders.php', 'order', $orderId);
+        mp_notify($buyerId, null, 'wholesale_order', 'পাইকারি অর্ডার তৈরি হয়েছে', 'quotation গ্রহণ করে অর্ডার ' . $orderNumber . ' তৈরি হয়েছে।', 'my-orders.php', 'order', $orderId);
         $pdo->commit();
         return $orderNumber;
     } catch (Throwable $exception) {

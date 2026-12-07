@@ -112,7 +112,7 @@ require __DIR__ . '/header.php';
 <div class="container py-5">
  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div><span class="mp-kicker">প্রশাসনিক নিয়ন্ত্রণ</span><h1 class="mp-heading mb-0">মার্কেটপ্লেস ব্যবস্থাপনা</h1></div>
-  <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-success" href="admin-dashboard.php">ড্যাশবোর্ড</a><a class="btn btn-outline-success" href="admin-users.php">ব্যবহারকারী</a><a class="btn btn-outline-success" href="admin-categories.php">ক্যাটাগরি</a><a class="btn btn-outline-success" href="admin-coupons.php">Coupon</a><a class="btn btn-outline-success" href="admin-orders-export.php">অর্ডার CSV</a><a class="btn btn-outline-success" href="wholesale.php">পাইকারি পাতা দেখুন</a><a class="btn btn-sm btn-outline-danger" href="../logout.php">🚪 লগআউট</a></div>
+  <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-success" href="admin-dashboard.php">ড্যাশবোর্ড</a><a class="btn btn-outline-success" href="admin-users.php">ব্যবহারকারী</a><a class="btn btn-outline-success" href="admin-categories.php">ক্যাটাগরি</a><a class="btn btn-outline-success" href="admin-coupons.php">Coupon</a><a class="btn btn-outline-success" href="admin-orders-export.php">অর্ডার CSV</a><a class="btn btn-outline-success" href="wholesale.php">পাইকারি পাতা দেখুন</a><form method="post" action="../logout.php" class="m-0"><input type="hidden" name="_csrf" value="<?= e(mp_csrf()) ?>"><button class="btn btn-sm btn-outline-danger" type="submit">🚪 লগআউট</button></form></div>
  </div>
  <?php if ($success): ?><div class="alert alert-success" role="status"><?= e($success) ?></div><?php endif; ?>
  <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>

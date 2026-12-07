@@ -1,4 +1,5 @@
-USE eksathe_bangladesh;
+
+SET NAMES utf8mb4;
 
 SET @add_visibility_column = IF(
   (SELECT COUNT(*) FROM information_schema.COLUMNS

@@ -1,4 +1,4 @@
-USE eksathe_bangladesh;
+SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS mp_cart_items (
   user_id BIGINT UNSIGNED NOT NULL,

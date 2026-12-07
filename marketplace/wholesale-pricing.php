@@ -59,11 +59,22 @@ require __DIR__ . '/header.php';
  <?php if ($success): ?><div class="alert alert-success" role="status"><?= e($success) ?></div><?php endif; ?>
  <?php foreach ($errors as $error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endforeach; ?>
  <?php if (!$productId): ?>
-  <?php $stmt = db()->prepare('SELECT id,title,status,price,unit FROM mp_products WHERE seller_id=? ORDER BY created_at DESC'); $stmt->execute([$user['id']]); $products = $stmt->fetchAll(); ?>
+  <?php
+  $countStmt = db()->prepare('SELECT COUNT(*) FROM mp_products WHERE seller_id=?');
+  $countStmt->execute([(int) $user['id']]);
+  $pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+  $stmt = db()->prepare('SELECT id,title,status,price,unit FROM mp_products WHERE seller_id=? ORDER BY created_at DESC LIMIT ? OFFSET ?');
+  $stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+  $stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+  $stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+  $stmt->execute();
+  $products = $stmt->fetchAll();
+  ?>
   <div class="table-responsive admin-table"><table class="table align-middle"><thead><tr><th>পণ্য</th><th>একক মূল্য</th><th>অবস্থা</th><th></th></tr></thead><tbody>
    <?php foreach ($products as $product): ?><tr><td><?= e($product['title']) ?></td><td>৳<?= number_format((float) $product['price'], 2) ?> / <?= e($product['unit']) ?></td><td><?= e(['pending' => 'যাচাইাধীন', 'approved' => 'প্রকাশিত', 'rejected' => 'বাতিল'][$product['status']] ?? $product['status']) ?></td><td><a class="btn btn-sm btn-outline-success" href="wholesale-pricing.php?product_id=<?= (int) $product['id'] ?>">MOQ ও দাম নির্ধারণ</a></td></tr><?php endforeach; ?>
    <?php if (!$products): ?><tr><td colspan="4" class="text-center">এখনো কোনো পণ্য নেই।</td></tr><?php endif; ?>
   </tbody></table></div>
+  <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
  <?php else: ?>
   <?php
   $stmt = db()->prepare('SELECT id,title,price,unit,status FROM mp_products WHERE id=? AND seller_id=?');

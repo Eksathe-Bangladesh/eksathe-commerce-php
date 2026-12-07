@@ -12,10 +12,11 @@ $isAdmin = $user && in_array($user['role'], ['super_admin', 'management_admin', 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="কেনাবেচা মার্কেটপ্লেস এবং পাইকারি ও সরবরাহ চেইন">
 <title><?= e($pageTitle) ?> | একসাথে বাংলাদেশ</title>
-<link href="../assets/vendor/bootstrap.min.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link href="../assets/vendor/bootstrap.min.css" rel="stylesheet">
 <link href="../assets/vendor/fonts.css" rel="stylesheet">
 <link href="../assets/style.css" rel="stylesheet">
-<link href="assets/marketplace.css" rel="stylesheet">
+<link href="assets/marketplace.css?v=<?= (int) filemtime(__DIR__ . '/assets/marketplace.css') ?>" rel="stylesheet">
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark site-nav">
@@ -25,7 +26,10 @@ $isAdmin = $user && in_array($user['role'], ['super_admin', 'management_admin', 
   <div class="navbar-user-area d-flex align-items-center gap-2 ms-auto order-lg-last">
 	<?php if ($user): ?>
 	 <span class="navbar-text d-none d-md-inline"><?= e($user['full_name']) ?></span>
-	 <a class="btn btn-sm btn-light" href="../logout.php">🚪 লগআউট</a>
+	 <form method="post" action="../logout.php" class="m-0">
+	  <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
+	  <button class="btn btn-sm btn-light" type="submit">🚪 লগআউট</button>
+	 </form>
 	<?php else: ?>
 	 <a class="btn btn-sm btn-outline-light" href="../login.php">লগইন</a>
 	 <a class="btn btn-sm btn-light" href="../register.php">অ্যাকাউন্ট খুলুন</a>
@@ -40,6 +44,7 @@ $isAdmin = $user && in_array($user['role'], ['super_admin', 'management_admin', 
 	<li class="nav-item"><button class="btn btn-sm btn-outline-light" id="themeToggle" type="button">☾ থিম</button></li>
 	<?php if ($user): ?>
 	 <li class="nav-item"><a class="nav-link" href="my-listings.php">আমার বিজ্ঞাপন</a></li>
+	 <li class="nav-item"><a class="nav-link" href="dashboard.php">আমার ড্যাশবোর্ড</a></li>
 	 <li class="nav-item"><a class="nav-link" href="cart.php">কার্ট <span class="badge text-bg-light"><?= mp_cart_count((int)$user['id']) ?></span></a></li>
 	 <li class="nav-item"><a class="nav-link" href="wishlist.php">পছন্দের তালিকা</a></li>
 	 <li class="nav-item"><a class="nav-link" href="my-orders.php">আমার অর্ডার</a></li>
@@ -48,7 +53,7 @@ $isAdmin = $user && in_array($user['role'], ['super_admin', 'management_admin', 
 	 <li class="nav-item"><a class="nav-link" href="notifications.php">🔔 <span class="badge text-bg-light" id="notificationCount"><?= mp_unread_notification_count((int)$user['id']) ?></span></a></li>
 	 <li class="nav-item"><a class="nav-link" href="seller-reviews.php">ক্রেতার মতামত</a></li>
 	 <li class="nav-item"><a class="nav-link" href="wholesale-pricing.php">পাইকারি মূল্য</a></li>
-	 <?php if ($isAdmin): ?><li class="nav-item"><a class="nav-link" href="admin-dashboard.php">ড্যাশবোর্ড</a></li><li class="nav-item"><a class="nav-link" href="admin.php">প্রশাসন</a></li><li class="nav-item"><a class="nav-link" href="admin-orders.php">অর্ডার পরিচালনা</a></li><?php endif; ?>
+	 <?php if ($isAdmin): ?><li class="nav-item"><a class="nav-link" href="admin-dashboard.php">প্রশাসনিক ড্যাশবোর্ড</a></li><li class="nav-item"><a class="nav-link" href="admin.php">প্রশাসন</a></li><li class="nav-item"><a class="nav-link" href="admin-orders.php">অর্ডার পরিচালনা</a></li><?php endif; ?>
 	<?php endif; ?>
    </ul>
   </div>
@@ -56,7 +61,7 @@ $isAdmin = $user && in_array($user['role'], ['super_admin', 'management_admin', 
 </nav>
 <main>
 <?php if ($user): ?>
-<script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const notificationCount = document.getElementById('notificationCount');
 const refreshNotificationCount = async () => {
     try {

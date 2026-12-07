@@ -16,7 +16,7 @@ $paymentLabels = mp_payment_labels();
 $pageTitle = 'ইনভয়েস ' . $order['order_number'];
 require __DIR__ . '/header.php';
 ?>
-<style>
+<style nonce="<?= e(CSP_NONCE) ?>">
 @media print {
  body { background: #fff !important; color: #000 !important; }
  .site-nav, .site-footer, .invoice-actions { display: none !important; }

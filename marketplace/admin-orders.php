@@ -43,7 +43,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT o.*,COALESCE(ocd.discount_amount,0) AS coupon_discount,buyer.full_name AS buyer_name,seller.full_name AS seller_name,(SELECT SUM(batch.subtotal-COALESCE(batch_coupon.discount_amount,0)) FROM orders batch LEFT JOIN mp_order_coupon_discounts batch_coupon ON batch_coupon.order_id=batch.id WHERE batch.checkout_group_id=o.checkout_group_id) AS checkout_total FROM orders o LEFT JOIN mp_order_coupon_discounts ocd ON ocd.order_id=o.id JOIN users buyer ON buyer.id=o.user_id JOIN users seller ON seller.id=o.seller_id ORDER BY o.created_at DESC LIMIT 100');
+$countStmt = db()->prepare('SELECT COUNT(*) FROM orders');
+$countStmt->execute();
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT o.*,COALESCE(ocd.discount_amount,0) AS coupon_discount,buyer.full_name AS buyer_name,seller.full_name AS seller_name,(SELECT SUM(batch.subtotal-COALESCE(batch_coupon.discount_amount,0)) FROM orders batch LEFT JOIN mp_order_coupon_discounts batch_coupon ON batch_coupon.order_id=batch.id WHERE batch.checkout_group_id=o.checkout_group_id) AS checkout_total FROM orders o LEFT JOIN mp_order_coupon_discounts ocd ON ocd.order_id=o.id JOIN users buyer ON buyer.id=o.user_id JOIN users seller ON seller.id=o.seller_id ORDER BY o.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['offset'], PDO::PARAM_INT);
 $stmt->execute();
 $orders = $stmt->fetchAll();
 $statusLabels = mp_order_status_labels();
@@ -53,7 +58,7 @@ $pageTitle = 'অর্ডার ব্যবস্থাপনা';
 require __DIR__ . '/header.php';
 ?>
 <div class="container py-5">
- <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><h1 class="mp-heading mb-0">অর্ডার ও পেমেন্ট ব্যবস্থাপনা</h1><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-success" href="admin-dashboard.php">ড্যাশবোর্ড</a><a class="btn btn-outline-success" href="admin-orders-export.php">CSV রপ্তানি</a><span class="text-muted align-self-center">সর্বশেষ ১০০টি অর্ডার</span></div></div>
+ <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4"><h1 class="mp-heading mb-0">অর্ডার ও পেমেন্ট ব্যবস্থাপনা</h1><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-success" href="admin-dashboard.php">ড্যাশবোর্ড</a><a class="btn btn-outline-success" href="admin-orders-export.php">CSV রপ্তানি</a></div></div>
  <?php if ($success): ?><div class="alert alert-success" role="status"><?= e($success) ?></div><?php endif; ?>
  <?php foreach ($errors as $error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endforeach; ?>
  <?php if (!$orders): ?>
@@ -110,5 +115,6 @@ require __DIR__ . '/header.php';
    <?php endforeach; ?>
   </div>
  <?php endif; ?>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

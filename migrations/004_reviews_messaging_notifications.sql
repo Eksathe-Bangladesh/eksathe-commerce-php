@@ -1,5 +1,3 @@
-USE eksathe_bangladesh;
-
 CREATE TABLE IF NOT EXISTS mp_product_reviews (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   product_id BIGINT UNSIGNED NOT NULL,
@@ -69,3 +67,4 @@ CREATE TABLE IF NOT EXISTS mp_notifications (
   CONSTRAINT fk_mp_notification_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_mp_notification_actor FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET NAMES utf8mb4;

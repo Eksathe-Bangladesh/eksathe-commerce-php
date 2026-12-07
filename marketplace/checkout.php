@@ -69,7 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form['coupon_code'] = strtoupper($form['coupon_code']);
     if (!array_key_exists('payment_method', $_POST) || !in_array($form['payment_method'], ['cod', 'bkash', 'nagad'], true)) $errors[] = 'পেমেন্ট পদ্ধতি সঠিকভাবে নির্বাচন করুন।';
     if ($form['payment_method'] !== 'cod' && ($trxId === null || !preg_match('/^[A-Za-z0-9-]{4,100}$/', $trxId))) $errors[] = 'সঠিক TrxID লিখুন।';
-    if ($form['payment_method'] === 'bkash' && MP_BKASH_NUMBER === '' || $form['payment_method'] === 'nagad' && MP_NAGAD_NUMBER === '') $errors[] = 'নির্বাচিত মোবাইল পেমেন্ট পদ্ধতিটি config.php-তে কনফিগার করা নেই।';
+    if ($form['payment_method'] === 'bkash' && MP_BKASH_NUMBER === '') $errors[] = 'বিকাশ পেমেন্ট এখন কনফিগার করা নেই।';
+    if ($form['payment_method'] === 'nagad' && MP_NAGAD_NUMBER === '') $errors[] = 'নগদ পেমেন্ট এখন কনফিগার করা নেই।';
 
     if ($form['coupon_code'] !== '') {
         try {
@@ -120,16 +121,44 @@ require __DIR__ . '/header.php';
      <div class="col-md-6"><label class="form-label" for="district">জেলা/এলাকা</label><input class="form-control" id="district" name="district" maxlength="120" value="<?= e($form['district']) ?>" required></div>
      <div class="col-12"><label class="form-label" for="addressLine">বিস্তারিত ঠিকানা</label><textarea class="form-control" id="addressLine" name="address_line" maxlength="255" rows="3" required><?= e($form['address_line']) ?></textarea></div>
      <div class="col-md-6"><label class="form-label" for="postalCode">পোস্ট কোড (ঐচ্ছিক)</label><input class="form-control" id="postalCode" name="postal_code" maxlength="20" value="<?= e($form['postal_code']) ?>"></div>
-     <div class="col-12"><h2 class="h4 mt-3">পেমেন্ট পদ্ধতি</h2><p class="small text-muted">মোবাইল পেমেন্টে একবারে পুরো checkout-এর মোট টাকা পাঠিয়ে একই TrxID দিন। অ্যাডমিন যাচাই করে অর্ডার নিশ্চিত করবেন।</p></div>
+     <div class="col-12"><h2 class="h4 mt-3">পেমেন্ট পদ্ধতি</h2><p class="small text-muted">মোবাইল পেমেন্টে একবারে checkout-এর পরিশোধযোগ্য টাকা পাঠিয়ে একই TrxID দিন। অ্যাডমিন লেনদেন যাচাই করে অর্ডার নিশ্চিত করবেন।</p></div>
      <div class="col-12">
       <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="paymentCod" value="cod" <?= $form['payment_method'] === 'cod' ? 'checked' : '' ?>><label class="form-check-label" for="paymentCod">ক্যাশ অন ডেলিভারি</label></div>
       <?php if (MP_BKASH_NUMBER !== ''): ?>
        <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="paymentBkash" value="bkash" <?= $form['payment_method'] === 'bkash' ? 'checked' : '' ?>><label class="form-check-label" for="paymentBkash">বিকাশ — <?= e(MP_BKASH_NUMBER) ?></label></div>
-      <?php else: ?><p class="small text-muted mb-1">বিকাশ পেমেন্ট চালু করতে config.php-তে receiving number সেট করুন।</p><?php endif; ?>
+      <?php else: ?><p class="small text-muted mb-1">বিকাশ পেমেন্ট চালু করতে config.local.php বা environment-এ নম্বর সেট করুন।</p><?php endif; ?>
       <?php if (MP_NAGAD_NUMBER !== ''): ?>
        <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="paymentNagad" value="nagad" <?= $form['payment_method'] === 'nagad' ? 'checked' : '' ?>><label class="form-check-label" for="paymentNagad">নগদ — <?= e(MP_NAGAD_NUMBER) ?></label></div>
-      <?php else: ?><p class="small text-muted mb-1">নগদ পেমেন্ট চালু করতে config.php-তে receiving number সেট করুন।</p><?php endif; ?>
+      <?php else: ?><p class="small text-muted mb-1">নগদ পেমেন্ট চালু করতে config.local.php বা environment-এ নম্বর সেট করুন।</p><?php endif; ?>
      </div>
+     <?php if (MP_BKASH_NUMBER !== ''): ?>
+      <details class="col-12" id="bkashPaymentInstructions" <?= $form['payment_method'] === 'bkash' ? 'open' : '' ?>>
+       <summary class="text-success fw-semibold">বিকাশে পেমেন্টের নির্দেশনা</summary>
+       <div class="alert alert-info mt-2 mb-0">
+        <p>বিকাশ নম্বর: <strong><?= e(MP_BKASH_NUMBER) ?></strong></p>
+        <ol class="mb-2">
+         <li>বিকাশ অ্যাপে <strong>Send Money</strong> করে প্রাপকের নম্বর <?= e(MP_BKASH_NUMBER) ?> নিশ্চিত করে পরিশোধযোগ্য ৳<?= number_format(max(0, $cartTotal - $couponDiscountEstimate), 2) ?> পাঠান।</li>
+         <li>লেনদেন সফল হলে বিকাশের TrxID নিচের ঘরে লিখে অর্ডার জমা দিন।</li>
+         <li>অ্যাডমিন পেমেন্ট যাচাই না করা পর্যন্ত অর্ডার অপেক্ষমাণ থাকবে।</li>
+        </ol>
+        <p class="small mb-0">এটি ম্যানুয়াল বিকাশ পেমেন্ট; স্বয়ংক্রিয় gateway/API যাচাই চালু নেই।</p>
+       </div>
+      </details>
+     <?php endif; ?>
+     <?php if (MP_NAGAD_NUMBER !== ''): ?>
+      <details class="col-12" id="nagadPaymentInstructions" <?= $form['payment_method'] === 'nagad' ? 'open' : '' ?>>
+       <summary class="text-success fw-semibold">নগদে পেমেন্টের নির্দেশনা</summary>
+       <div class="alert alert-info mt-2 mb-0">
+        <p>নগদ নম্বর: <strong><?= e(MP_NAGAD_NUMBER) ?></strong></p>
+        <ol class="mb-2">
+         <li>নগদ অ্যাপে <strong>Send Money</strong> করে প্রাপকের নম্বর <?= e(MP_NAGAD_NUMBER) ?> নিশ্চিত করে পরিশোধযোগ্য ৳<?= number_format(max(0, $cartTotal - $couponDiscountEstimate), 2) ?> পাঠান।</li>
+         <li>লেনদেন সফল হলে নগদের TrxID নিচের ঘরে লিখে অর্ডার জমা দিন।</li>
+         <li>অ্যাডমিন পেমেন্ট যাচাই না করা পর্যন্ত অর্ডার অপেক্ষমাণ থাকবে।</li>
+        </ol>
+        <p class="small mb-0">এটি ম্যানুয়াল নগদ পেমেন্ট; স্বয়ংক্রিয় gateway/API যাচাই চালু নেই।</p>
+       </div>
+      </details>
+     <?php endif; ?>
      <?php if (MP_BKASH_NUMBER !== '' || MP_NAGAD_NUMBER !== ''): ?>
       <div class="col-12"><label class="form-label" for="transactionId">মোবাইল পেমেন্টের TrxID (COD হলে ফাঁকা রাখুন)</label><input class="form-control" id="transactionId" name="transaction_id" maxlength="100" value="<?= e($form['transaction_id']) ?>"><div class="form-text">পেমেন্টের TrxID অ্যাডমিন যাচাই করার পর অর্ডার নিশ্চিত হবে।</div></div>
      <?php endif; ?>
@@ -157,7 +186,7 @@ require __DIR__ . '/header.php';
   </aside>
  </div>
 </div>
-<script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const addressSelect = document.getElementById('addressId');
 if (addressSelect) {
     const addressFields = ['recipientName', 'deliveryPhone', 'district', 'addressLine', 'postalCode'];
@@ -173,6 +202,22 @@ if (addressSelect) {
     };
     addressSelect.addEventListener('change', toggleAddressFields);
     toggleAddressFields();
+}
+const bkashPaymentInstructions = document.getElementById('bkashPaymentInstructions');
+const nagadPaymentInstructions = document.getElementById('nagadPaymentInstructions');
+if (bkashPaymentInstructions || nagadPaymentInstructions) {
+    const updateMobilePaymentInstructions = () => {
+        const bkashOption = document.getElementById('paymentBkash');
+        const nagadOption = document.getElementById('paymentNagad');
+        if (bkashPaymentInstructions) {
+            bkashPaymentInstructions.open = !!(bkashOption && bkashOption.checked);
+        }
+        if (nagadPaymentInstructions) {
+            nagadPaymentInstructions.open = !!(nagadOption && nagadOption.checked);
+        }
+    };
+    document.querySelectorAll('input[name="payment_method"]').forEach(option => option.addEventListener('change', updateMobilePaymentInstructions));
+    updateMobilePaymentInstructions();
 }
 </script>
 <?php require __DIR__ . '/footer.php'; ?>

@@ -32,8 +32,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT wi.product_id,p.title,p.price,p.unit,p.stock,p.status,p.image_path FROM mp_wishlist_items wi LEFT JOIN mp_products p ON p.id=wi.product_id WHERE wi.user_id=? ORDER BY wi.created_at DESC');
-$stmt->execute([$user['id']]);
+$countStmt = db()->prepare('SELECT COUNT(*) FROM mp_wishlist_items WHERE user_id=?');
+$countStmt->execute([(int) $user['id']]);
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT wi.product_id,p.title,p.price,p.unit,p.stock,p.status,p.image_path FROM mp_wishlist_items wi LEFT JOIN mp_products p ON p.id=wi.product_id WHERE wi.user_id=? ORDER BY wi.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $items = $stmt->fetchAll();
 
 $pageTitle = 'পছন্দের তালিকা';
@@ -53,7 +59,13 @@ require __DIR__ . '/header.php';
    <?php foreach ($items as $item): ?>
     <div class="col-sm-6 col-lg-4 col-xl-3">
      <article class="mp-product-card h-100">
-      <?php if ($item['status'] === 'approved' && $item['image_path']): ?><img src="../<?= e($item['image_path']) ?>" alt="<?= e($item['title']) ?>" class="mp-product-img"><?php else: ?><div class="mp-product-placeholder">📦</div><?php endif; ?>
+      <?php if ($item['status'] === 'approved'): ?>
+       <?php $image = mp_product_image($item); ?>
+       <div class="mp-product-image-wrap">
+        <img src="../<?= e($image['path']) ?>" alt="<?= e($item['title']) ?>" class="mp-product-img">
+        <?php if ($image['is_sample']): ?><span class="mp-image-sample-label"><?= e($image['label']) ?></span><?php endif; ?>
+       </div>
+      <?php else: ?><div class="mp-product-placeholder">📦</div><?php endif; ?>
       <div class="p-3">
        <?php if ($item['status'] === 'approved'): ?>
         <h2 class="h5"><?= e($item['title']) ?></h2>
@@ -88,5 +100,6 @@ require __DIR__ . '/header.php';
    <?php endforeach; ?>
   </div>
  <?php endif; ?>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

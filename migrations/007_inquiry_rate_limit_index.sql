@@ -9,3 +9,4 @@ SET @add_inquiry_rate_limit_index = IF(
 PREPARE add_inquiry_rate_limit_index_stmt FROM @add_inquiry_rate_limit_index;
 EXECUTE add_inquiry_rate_limit_index_stmt;
 DEALLOCATE PREPARE add_inquiry_rate_limit_index_stmt;
+SET NAMES utf8mb4;

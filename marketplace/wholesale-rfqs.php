@@ -49,13 +49,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare("SELECT r.id,r.product_name,r.details,r.quantity,r.unit,r.target_unit_price,r.delivery_district,r.created_at,u.full_name AS buyer_name,(SELECT COUNT(*) FROM mp_wholesale_quotes q WHERE q.rfq_id=r.id AND q.status='pending') AS quote_count FROM mp_wholesale_rfqs r JOIN users u ON u.id=r.buyer_id WHERE r.status='open' ORDER BY r.created_at DESC LIMIT 100");
+$openCountStmt = db()->prepare("SELECT COUNT(*) FROM mp_wholesale_rfqs WHERE status='open'");
+$openCountStmt->execute();
+$openPagination = mp_page_state((int) $openCountStmt->fetchColumn(), 20, 'rfq_page');
+$stmt = db()->prepare("SELECT r.id,r.product_name,r.details,r.quantity,r.unit,r.target_unit_price,r.delivery_district,r.created_at,u.full_name AS buyer_name,(SELECT COUNT(*) FROM mp_wholesale_quotes q WHERE q.rfq_id=r.id AND q.status='pending') AS quote_count FROM mp_wholesale_rfqs r JOIN users u ON u.id=r.buyer_id WHERE r.status='open' ORDER BY r.created_at DESC LIMIT ? OFFSET ?");
+$stmt->bindValue(1, $openPagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(2, $openPagination['offset'], PDO::PARAM_INT);
 $stmt->execute();
 $openRfqs = $stmt->fetchAll();
 $myRfqs = [];
+$myRfqPagination = mp_page_state(0, 20, 'my_rfq_page');
 if ($user) {
-    $stmt = db()->prepare('SELECT r.id,r.product_name,r.quantity,r.unit,r.status,r.created_at,(SELECT COUNT(*) FROM mp_wholesale_quotes q WHERE q.rfq_id=r.id AND q.status=\'pending\') AS quote_count FROM mp_wholesale_rfqs r WHERE r.buyer_id=? ORDER BY r.created_at DESC LIMIT 100');
-    $stmt->execute([$user['id']]);
+    $myRfqCountStmt = db()->prepare('SELECT COUNT(*) FROM mp_wholesale_rfqs WHERE buyer_id=?');
+    $myRfqCountStmt->execute([(int) $user['id']]);
+    $myRfqPagination = mp_page_state((int) $myRfqCountStmt->fetchColumn(), 20, 'my_rfq_page');
+    $stmt = db()->prepare('SELECT r.id,r.product_name,r.quantity,r.unit,r.status,r.created_at,(SELECT COUNT(*) FROM mp_wholesale_quotes q WHERE q.rfq_id=r.id AND q.status=\'pending\') AS quote_count FROM mp_wholesale_rfqs r WHERE r.buyer_id=? ORDER BY r.created_at DESC LIMIT ? OFFSET ?');
+    $stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+    $stmt->bindValue(2, $myRfqPagination['per_page'], PDO::PARAM_INT);
+    $stmt->bindValue(3, $myRfqPagination['offset'], PDO::PARAM_INT);
+    $stmt->execute();
     $myRfqs = $stmt->fetchAll();
 }
 
@@ -79,6 +91,7 @@ require __DIR__ . '/header.php';
       <a class="btn btn-sm btn-outline-success" href="wholesale-rfq.php?id=<?= (int) $rfq['id'] ?>">বিবরণ ও দরপত্র</a>
      </article>
     <?php endforeach; ?>
+    <?= mp_pagination_markup($openPagination['page'], $openPagination['page_count'], 'rfq_page') ?>
    </div>
   </section>
   <aside class="col-lg-5">
@@ -114,6 +127,7 @@ require __DIR__ . '/header.php';
     <div class="table-responsive"><table class="table align-middle"><thead><tr><th>পণ্য</th><th>পরিমাণ</th><th>দরপত্র</th><th>অবস্থা</th><th>তারিখ</th><th></th></tr></thead><tbody>
      <?php foreach ($myRfqs as $rfq): ?><tr><td><?= e($rfq['product_name']) ?></td><td><?= (int) $rfq['quantity'] ?> <?= e($rfq['unit']) ?></td><td><?= (int) $rfq['quote_count'] ?></td><td><?= e(['open' => 'দরপত্র অপেক্ষমাণ', 'accepted' => 'অর্ডার তৈরি', 'cancelled' => 'বন্ধ'][$rfq['status']] ?? $rfq['status']) ?></td><td><?= e(date('d/m/Y', strtotime($rfq['created_at']))) ?></td><td><a class="btn btn-sm btn-outline-success" href="wholesale-rfq.php?id=<?= (int) $rfq['id'] ?>">দেখুন/তুলনা</a><?php if ($rfq['status'] === 'open'): ?><form method="post" class="d-inline"><input type="hidden" name="_csrf" value="<?= e(mp_csrf()) ?>"><input type="hidden" name="action" value="cancel"><input type="hidden" name="rfq_id" value="<?= (int) $rfq['id'] ?>"><button class="btn btn-sm btn-outline-danger" type="submit">বন্ধ</button></form><?php endif; ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
+    <?= mp_pagination_markup($myRfqPagination['page'], $myRfqPagination['page_count'], 'my_rfq_page') ?>
    <?php endif; ?>
   </section>
  <?php endif; ?>

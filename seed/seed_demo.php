@@ -7,27 +7,17 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $mode = $argv[1] ?? '';
-if (!in_array($mode, ['', '--reset', '--export-sql', '--write-sql'], true) || count($argv) > 2) {
-    fwrite(STDERR, "ব্যবহার: php seed/seed_demo.php [--reset|--export-sql|--write-sql]\n");
+$explicitSeed = $mode === '--seed' || getenv('APP_ALLOW_DEMO_SEED') === '1';
+if ($mode === '--seed') {
+    $mode = '';
+}
+if (!in_array($mode, ['', '--reset', '--export-sql', '--write-sql'], true) || count($argv) > 2 || $mode === '' && !$explicitSeed) {
+    fwrite(STDERR, "ব্যবহার: php seed/seed_demo.php --seed [অথবা APP_ALLOW_DEMO_SEED=1] | --reset | --export-sql | --write-sql\n");
     exit(2);
 }
 
-if ($mode === '' && !extension_loaded('gd') && function_exists('passthru')) {
-    $gdExtension = rtrim((string) ini_get('extension_dir'), DIRECTORY_SEPARATOR)
-        . DIRECTORY_SEPARATOR . (PHP_OS_FAMILY === 'Windows' ? 'php_gd.dll' : 'gd.so');
-    if (is_file($gdExtension)) {
-        $command = implode(' ', array_map('escapeshellarg', [
-            PHP_BINARY,
-            '-d',
-            'extension=' . $gdExtension,
-            __FILE__,
-        ]));
-        passthru($command, $exitCode);
-        exit($exitCode);
-    }
-}
-
 require_once dirname(__DIR__) . '/config.php';
+require_once dirname(__DIR__) . '/includes/encoding.php';
 require_once dirname(__DIR__) . '/marketplace/helpers.php';
 
 const DEMO_PASSWORD = 'Demo@12345678';
@@ -282,6 +272,11 @@ function seed_sql_statement(string $sql): void {
 
 function seed_assign_categories(array $products, array $categories): array {
     if (!$categories) throw new RuntimeException('mp_categories()-এ কোনো সক্রিয় ক্যাটাগরি নেই।');
+    foreach ($categories as $category) {
+        if (is_string($category) && app_looks_garbled($category)) {
+            throw new RuntimeException('ক্যাটাগরির তথ্যে সম্ভাব্য ভুল অক্ষর এনকোডিং পাওয়া গেছে; কোনো ডেটা লেখা হয়নি।');
+        }
+    }
     if (count($categories) > 60) throw new RuntimeException('৬০টি অনুমোদিত পণ্যে সক্রিয় সব ক্যাটাগরি কভার করা সম্ভব নয়।');
 
     $approved = array_slice($products, 0, 60);
@@ -347,10 +342,12 @@ function seed_build_sql(array $users, array $products, array $requestProducts, a
         $createdAt = "DATE_SUB(NOW(), INTERVAL {$days} DAY)";
         $description = seed_description($product, $index);
         $reviewedBy = $product['status'] === 'pending' ? 'NULL' : $adminId;
+        $sampleImagePath = 'marketplace/assets/product-images/listings/demo-product-' . $key . '.jpg';
+        $imagePath = is_file(__DIR__ . '/../' . $sampleImagePath) ? seed_sql_value($sampleImagePath) : 'NULL';
         $sql = 'INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status,reviewed_by,reviewed_at,created_at) '
             . 'SELECT ' . $sellerId . ',' . implode(',', array_map('seed_sql_value', [$product['title'], $description, $product['category'], $product['price'], $product['unit'], $product['stock']]))
             . ',' . seed_sql_value($users[$sellerKey]['district']) . ','
-            . '(SELECT phone FROM users WHERE id=' . $sellerId . '),NULL,' . seed_sql_value($product['status']) . ',' . $reviewedBy . ','
+            . '(SELECT phone FROM users WHERE id=' . $sellerId . '),' . $imagePath . ',' . seed_sql_value($product['status']) . ',' . $reviewedBy . ','
             . ($product['status'] === 'pending' ? 'NULL' : $createdAt) . ',' . $createdAt
             . ' WHERE ' . $sellerId . ' IS NOT NULL AND ' . $adminId . ' IS NOT NULL'
             . ' AND NOT EXISTS (SELECT 1 FROM seed_demo_records WHERE seed_key=' . seed_sql_value($seedKey) . ')'
@@ -452,7 +449,7 @@ function seed_user(PDO $pdo, string $key, array $user, string $passwordHash): ar
     return ['id' => $id, 'inserted' => true];
 }
 
-function seed_product(PDO $pdo, string $key, array $product, int $sellerId, int $adminId, string $imagePath, string $createdAt, string $description): array {
+function seed_product(PDO $pdo, string $key, array $product, int $sellerId, int $adminId, ?string $imagePath, string $createdAt, string $description): array {
     $seedKey = 'product:' . $key;
     $id = seed_record_id($pdo, $seedKey, 'product');
     if ($id !== null) {
@@ -525,58 +522,6 @@ function seed_insert_request(PDO $pdo, string $key, int $userId, string $request
     $stmt->execute([$userId, $requestType, $request[0], $request[1], $request[2], $request[3], $request[4], $request[5], $phone, $details, $status, $isPublic, $createdAt]);
     seed_mark($pdo, $seedKey, 'wholesale_request', (int) $pdo->lastInsertId());
     return true;
-}
-
-function seed_image(array $product, string $path, array &$createdFiles, array $categoryColors): void {
-    if (is_file($path)) return;
-    if (!extension_loaded('gd') || !function_exists('imagecreatetruecolor') || !function_exists('imagejpeg')) {
-        throw new RuntimeException('পণ্যের JPG তৈরির জন্য PHP GD extension চালু করুন (php.ini-তে extension=gd)।');
-    }
-    $directory = dirname($path);
-    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-        throw new RuntimeException('uploads/marketplace ফোল্ডার তৈরি করা যায়নি।');
-    }
-
-    $image = imagecreatetruecolor(800, 600);
-    if (!$image) throw new RuntimeException('পণ্যের ছবি তৈরির জন্য GD canvas তৈরি করা যায়নি।');
-    $base = $categoryColors[$product['category']] ?? '#26734d';
-    $hex = ltrim($base, '#');
-    $red = hexdec(substr($hex, 0, 2));
-    $green = hexdec(substr($hex, 2, 2));
-    $blue = hexdec(substr($hex, 4, 2));
-    for ($y = 0; $y < 600; $y++) {
-        $ratio = $y / 599;
-        $color = imagecolorallocate($image, (int) ($red + (245 - $red) * $ratio), (int) ($green + (248 - $green) * $ratio), (int) ($blue + (241 - $blue) * $ratio));
-        imageline($image, 0, $y, 799, $y, $color);
-    }
-
-    $font = __DIR__ . '/fonts/NotoSansBengali-Regular.ttf';
-    if (is_file($font) && function_exists('imagettftext')) {
-        $white = imagecolorallocate($image, 255, 255, 255);
-        $dark = imagecolorallocate($image, 21, 54, 37);
-        $accent = imagecolorallocate($image, 255, 255, 255);
-        imagefilledellipse($image, 400, 245, 250, 250, $accent);
-        $initial = mb_substr($product['title'], 0, 1, 'UTF-8');
-        $bounds = imagettfbbox(150, 0, $font, $initial);
-        if ($bounds === false) {
-            imagedestroy($image);
-            throw new RuntimeException('Bundled Noto Sans Bengali TTF দিয়ে পণ্যের initial আঁকা যায়নি।');
-        }
-        $textWidth = $bounds[2] - $bounds[0];
-        $textHeight = $bounds[1] - $bounds[7];
-        if (imagettftext($image, 150, 0, (int) (400 - $textWidth / 2), (int) (245 + $textHeight / 2), $dark, $font, $initial) === false
-            || imagettftext($image, 28, 0, 70, 500, $white, $font, 'একসাথে বাংলাদেশ · ' . $product['category']) === false) {
-            imagedestroy($image);
-            throw new RuntimeException('Bundled Noto Sans Bengali TTF দিয়ে ছবির লেখা আঁকা যায়নি।');
-        }
-    }
-
-    if (!imagejpeg($image, $path, 88)) {
-        imagedestroy($image);
-        throw new RuntimeException('পণ্যের JPG সংরক্ষণ করা যায়নি: ' . basename($path));
-    }
-    imagedestroy($image);
-    $createdFiles[] = $path;
 }
 
 function seed_created_at(int $days): string {
@@ -689,14 +634,9 @@ function seed_reset(PDO $pdo): void {
 
 function seed_run(PDO $pdo, array $users, array $productRows, array $inquiryMessages, array $requestProducts, array $companyNames, array $requestDetails): void {
     seed_assert_tracking_table($pdo);
-    if (!extension_loaded('gd') || !function_exists('imagecreatetruecolor') || !function_exists('imagejpeg')) {
-        throw new RuntimeException('পণ্যের JPG তৈরির জন্য PHP GD extension চালু করুন (php.ini-তে extension=gd)।');
-    }
-
     $productRows = seed_assign_categories($productRows, mp_categories());
 
     $pdo->beginTransaction();
-    $newFiles = [];
     $inserted = ['user' => 0, 'product' => 0, 'inquiry' => 0, 'wholesale_request' => 0];
     try {
         $userIds = [];
@@ -709,35 +649,17 @@ function seed_run(PDO $pdo, array $users, array $productRows, array $inquiryMess
         $adminId = $userIds['admin'];
         $sellerKeys = array_values(array_filter(array_keys($users), static fn(string $key): bool => str_starts_with($key, 'seller:')));
         $productIds = [];
-        $categoryColors = [
-            'ইলেকট্রনিক্স' => '#2472a4',
-            'মোবাইল ও কম্পিউটার' => '#4956a8',
-            'ফ্যাশন ও পোশাক' => '#a74776',
-            'ঘর ও আসবাবপত্র' => '#9a6b32',
-            'স্বাস্থ্য ও সৌন্দর্য' => '#478a61',
-            'শিল্প ও নির্মাণ সামগ্রী' => '#77703f',
-            'অফিস ও স্টেশনারি' => '#417da0',
-            'খাদ্য ও পানীয়' => '#bf7b28',
-            'বই ও মিডিয়া' => '#7654a2',
-            'যানবাহন ও যন্ত্রাংশ' => '#5d6670',
-            'অন্যান্য' => '#26734d',
-        ];
         foreach ($productRows as $index => $product) {
             $number = $index + 1;
             $key = sprintf('p%03d', $number);
             $sellerKey = $sellerKeys[$index % count($sellerKeys)];
             $seller = $users[$sellerKey];
-            $imageRelative = 'uploads/marketplace/demo-product-' . $key . '.jpg';
-            $imagePath = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $imageRelative);
-            $trackedId = seed_record_id($pdo, 'product:' . $key, 'product');
-            if (is_file($imagePath) && $trackedId === null) {
-                throw new RuntimeException('একটি অচিহ্নিত ফাইল demo image path-এ আছে: ' . basename($imagePath));
-            }
+            $sampleImagePath = 'marketplace/assets/product-images/listings/demo-product-' . $key . '.jpg';
+            $imagePath = is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . $sampleImagePath) ? $sampleImagePath : null;
             $description = seed_description($product, $index);
             $productWithContact = $product + ['location' => $seller['district'], 'contact_phone' => $seller['phone']];
-            seed_image($productWithContact, $imagePath, $newFiles, $categoryColors);
             $createdAt = seed_created_at(($index * 37) % 60);
-            $result = seed_product($pdo, $key, $productWithContact, $userIds[$sellerKey], $adminId, $imageRelative, $createdAt, $description);
+            $result = seed_product($pdo, $key, $productWithContact, $userIds[$sellerKey], $adminId, $imagePath, $createdAt, $description);
             $productIds[$key] = $result['id'];
             if ($result['inserted']) $inserted['product']++;
         }
@@ -767,11 +689,6 @@ function seed_run(PDO $pdo, array $users, array $productRows, array $inquiryMess
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        foreach ($newFiles as $file) {
-            if (is_file($file) && !unlink($file)) {
-                error_log('Unable to remove rolled-back demo image: ' . $file);
-            }
-        }
         throw $exception;
     }
 
@@ -781,7 +698,7 @@ function seed_run(PDO $pdo, array $users, array $productRows, array $inquiryMess
     foreach ($stmt->fetchAll() as $row) $counts[$row['entity_type']] = (int) $row['total'];
     $imageCount = 0;
     foreach (array_keys($productIds) as $key) {
-        if (is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'marketplace' . DIRECTORY_SEPARATOR . 'demo-product-' . $key . '.jpg')) $imageCount++;
+        if (is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'marketplace' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'product-images' . DIRECTORY_SEPARATOR . 'listings' . DIRECTORY_SEPARATOR . 'demo-product-' . $key . '.jpg')) $imageCount++;
     }
     echo 'Demo seed সম্পন্ন। নতুন row: users=' . $inserted['user']
         . ', products=' . $inserted['product']
@@ -791,7 +708,24 @@ function seed_run(PDO $pdo, array $users, array $productRows, array $inquiryMess
         . ', products=' . ($counts['product'] ?? 0)
         . ', inquiries=' . ($counts['inquiry'] ?? 0)
         . ', wholesale_requests=' . ($counts['wholesale_request'] ?? 0)
-        . '; JPG images=' . $imageCount . PHP_EOL;
+        . '; shared sample images=' . $imageCount . PHP_EOL;
+}
+
+function seed_assert_clean_strings(mixed $value): void
+{
+    if (is_string($value) && app_looks_garbled($value)) {
+        throw new RuntimeException('নমুনা ডেটায় সম্ভাব্য ভুল অক্ষর এনকোডিং পাওয়া গেছে; কোনো ডেটা লেখা হয়নি।');
+    }
+
+    if (is_array($value)) {
+        foreach ($value as $item) {
+            seed_assert_clean_strings($item);
+        }
+    }
+}
+
+foreach ([$users, $productRows, $requestProducts, $inquiryMessages, $companyNames, $requestDetails] as $seedSource) {
+    seed_assert_clean_strings($seedSource);
 }
 
 if ($mode === '--export-sql' || $mode === '--write-sql') {

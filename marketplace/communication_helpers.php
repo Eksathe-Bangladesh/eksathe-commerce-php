@@ -1,11 +1,6 @@
 <?php
 require_once __DIR__ . '/order_helpers.php';
 
-function mp_notify(int $userId, ?int $actorId, string $type, string $title, string $body, string $link, string $entityType, int $entityId): void {
-    $stmt = db()->prepare('INSERT INTO mp_notifications (user_id,actor_id,notification_type,title,body,link,entity_type,entity_id) VALUES (?,?,?,?,?,?,?,?)');
-    $stmt->execute([$userId, $actorId, $type, $title, $body, $link, $entityType, $entityId]);
-}
-
 function mp_unread_notification_count(int $userId): int {
     $stmt = db()->prepare('SELECT COUNT(*) FROM mp_notifications WHERE user_id=? AND read_at IS NULL');
     $stmt->execute([$userId]);
@@ -136,8 +131,17 @@ function mp_user_thread(int $threadId, int $userId): ?array {
     return $stmt->fetch() ?: null;
 }
 
-function mp_user_conversations(int $userId): array {
-    $stmt = db()->prepare('SELECT t.id,t.context_type,t.product_id,t.order_id,t.updated_at,p.title AS product_title,o.order_number,CASE WHEN t.buyer_id=? THEN s.full_name ELSE b.full_name END AS other_name,(SELECT m.message_text FROM mp_conversation_messages m WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM mp_conversation_messages unread WHERE unread.thread_id=t.id AND unread.recipient_id=? AND unread.read_at IS NULL) AS unread_count FROM mp_conversation_threads t LEFT JOIN mp_products p ON p.id=t.product_id LEFT JOIN orders o ON o.id=t.order_id JOIN users b ON b.id=t.buyer_id JOIN users s ON s.id=t.seller_id WHERE t.buyer_id=? OR t.seller_id=? ORDER BY t.updated_at DESC');
-    $stmt->execute([$userId, $userId, $userId, $userId]);
+function mp_user_conversations(int $userId, int $limit = 20, int $offset = 0): array {
+    if ($limit < 1 || $offset < 0) {
+        throw new InvalidArgumentException('Conversation pagination values are invalid.');
+    }
+    $stmt = db()->prepare('SELECT t.id,t.context_type,t.product_id,t.order_id,t.updated_at,p.title AS product_title,o.order_number,CASE WHEN t.buyer_id=? THEN s.full_name ELSE b.full_name END AS other_name,(SELECT m.message_text FROM mp_conversation_messages m WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1) AS last_message,(SELECT COUNT(*) FROM mp_conversation_messages unread WHERE unread.thread_id=t.id AND unread.recipient_id=? AND unread.read_at IS NULL) AS unread_count FROM mp_conversation_threads t LEFT JOIN mp_products p ON p.id=t.product_id LEFT JOIN orders o ON o.id=t.order_id JOIN users b ON b.id=t.buyer_id JOIN users s ON s.id=t.seller_id WHERE t.buyer_id=? OR t.seller_id=? ORDER BY t.updated_at DESC LIMIT ? OFFSET ?');
+    $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(3, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(4, $userId, PDO::PARAM_INT);
+    $stmt->bindValue(5, $limit, PDO::PARAM_INT);
+    $stmt->bindValue(6, $offset, PDO::PARAM_INT);
+    $stmt->execute();
     return $stmt->fetchAll();
 }

@@ -8,9 +8,11 @@ $user = current_user();
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="কেনাবেচা মার্কেটপ্লেস এবং পাইকারি ও সরবরাহ চেইন">
 <title><?= e($pageTitle) ?></title>
-<link href="assets/vendor/bootstrap.min.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css'">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link href="assets/vendor/bootstrap.min.css" rel="stylesheet">
 <link href="assets/vendor/fonts.css" rel="stylesheet">
 <link href="assets/style.css" rel="stylesheet">
+<link href="marketplace/assets/marketplace.css" rel="stylesheet">
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark site-nav">
@@ -20,7 +22,10 @@ $user = current_user();
   <div class="navbar-user-area d-flex align-items-center gap-2 ms-auto order-lg-last">
     <?php if ($user): ?>
       <span class="navbar-text d-none d-md-inline"><?= e($user['full_name']) ?></span>
-      <a class="btn btn-sm btn-light" href="logout.php">🚪 লগআউট</a>
+      <form method="post" action="logout.php" class="m-0">
+        <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
+        <button class="btn btn-sm btn-light" type="submit">🚪 লগআউট</button>
+      </form>
     <?php else: ?>
       <a class="btn btn-sm btn-outline-light" href="login.php">লগইন</a>
       <a class="btn btn-sm btn-light" href="register.php">অ্যাকাউন্ট খুলুন</a>

@@ -114,7 +114,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT * FROM mp_coupons ORDER BY created_at DESC LIMIT 200');
+$countStmt = db()->prepare('SELECT COUNT(*) FROM mp_coupons');
+$countStmt->execute();
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT * FROM mp_coupons ORDER BY created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['offset'], PDO::PARAM_INT);
 $stmt->execute();
 $coupons = $stmt->fetchAll();
 $pageTitle = 'কুপন পরিচালনা';
@@ -126,5 +131,6 @@ require __DIR__ . '/header.php';
  <?php foreach ($errors as $error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endforeach; ?>
  <section class="wholesale-panel mb-4"><h2 class="h5">নতুন কুপন তৈরি</h2><?php $coupon = ['id' => '', 'code' => '', 'discount_type' => 'percentage', 'discount_value' => '', 'minimum_subtotal' => '0', 'max_discount' => '', 'usage_limit' => '', 'starts_at' => '', 'expires_at' => '']; require __DIR__ . '/coupon-form.php'; ?></section>
  <div class="vstack gap-3"><?php foreach ($coupons as $coupon): ?><article class="wholesale-panel"><div class="d-flex flex-wrap justify-content-between gap-2 mb-3"><h2 class="h5 mb-0"><?= e($coupon['code']) ?> <span class="badge <?= (int) $coupon['is_active'] ? 'text-bg-success' : 'text-bg-secondary' ?>"><?= (int) $coupon['is_active'] ? 'চালু' : 'বন্ধ' ?></span></h2><span class="small text-muted">ব্যবহার: <?= (int) $coupon['usage_count'] ?><?= $coupon['usage_limit'] === null ? '' : ' / ' . (int) $coupon['usage_limit'] ?></span></div><?php require __DIR__ . '/coupon-form.php'; ?><form method="post" class="mt-2"><input type="hidden" name="_csrf" value="<?= e(mp_csrf()) ?>"><input type="hidden" name="action" value="toggle"><input type="hidden" name="coupon_id" value="<?= (int) $coupon['id'] ?>"><button class="btn btn-sm <?= (int) $coupon['is_active'] ? 'btn-outline-danger' : 'btn-outline-success' ?>" type="submit"><?= (int) $coupon['is_active'] ? 'বন্ধ করুন' : 'চালু করুন' ?></button></form></article><?php endforeach; ?></div>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

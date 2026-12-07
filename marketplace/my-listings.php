@@ -2,11 +2,23 @@
 require_once __DIR__ . '/wholesale_helpers.php';
 mp_require_seller();
 $user = current_user();
-$stmt = db()->prepare('SELECT p.*,COALESCE(w.minimum_order_quantity,1) AS minimum_order_quantity,w.price_50,w.price_200,w.price_500 FROM mp_products p LEFT JOIN mp_product_wholesale_pricing w ON w.product_id=p.id WHERE p.seller_id=? ORDER BY p.created_at DESC');
-$stmt->execute([$user['id']]);
+$productCountStmt = db()->prepare('SELECT COUNT(*) FROM mp_products WHERE seller_id=?');
+$productCountStmt->execute([(int) $user['id']]);
+$productPagination = mp_page_state((int) $productCountStmt->fetchColumn(), 20, 'product_page');
+$stmt = db()->prepare('SELECT p.*,COALESCE(w.minimum_order_quantity,1) AS minimum_order_quantity,w.price_50,w.price_200,w.price_500 FROM mp_products p LEFT JOIN mp_product_wholesale_pricing w ON w.product_id=p.id WHERE p.seller_id=? ORDER BY p.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $productPagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $productPagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $products = $stmt->fetchAll();
-$stmt = db()->prepare('SELECT i.*,p.title FROM mp_inquiries i JOIN mp_products p ON p.id=i.product_id WHERE p.seller_id=? ORDER BY i.created_at DESC');
-$stmt->execute([$user['id']]);
+$inquiryCountStmt = db()->prepare('SELECT COUNT(*) FROM mp_inquiries i JOIN mp_products p ON p.id=i.product_id WHERE p.seller_id=?');
+$inquiryCountStmt->execute([(int) $user['id']]);
+$inquiryPagination = mp_page_state((int) $inquiryCountStmt->fetchColumn(), 20, 'inquiry_page');
+$stmt = db()->prepare('SELECT i.*,p.title FROM mp_inquiries i JOIN mp_products p ON p.id=i.product_id WHERE p.seller_id=? ORDER BY i.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $inquiryPagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $inquiryPagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $inquiries = $stmt->fetchAll();
 $pageTitle = 'আমার বিজ্ঞাপন';
 require __DIR__ . '/header.php';
@@ -29,14 +41,15 @@ require __DIR__ . '/header.php';
       <td><?= (int) $product['stock'] ?> <?= e($product['unit']) ?></td>
       <td><span class="badge <?= $product['status'] === 'approved' ? 'text-bg-success' : ($product['status'] === 'rejected' ? 'text-bg-danger' : 'text-bg-warning') ?>"><?= e(['pending' => 'যাচাইাধীন', 'approved' => 'প্রকাশিত', 'rejected' => 'বাতিল'][$product['status']] ?? $product['status']) ?></span></td>
       <td><?= e($product['created_at']) ?></td>
-      <td><a class="btn btn-sm btn-outline-success" href="wholesale-pricing.php?product_id=<?= (int) $product['id'] ?>">MOQ/দাম বদলান</a></td>
+      <td><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-success" href="edit-listing.php?id=<?= (int) $product['id'] ?>">সম্পাদনা</a><a class="btn btn-sm btn-outline-secondary" href="wholesale-pricing.php?product_id=<?= (int) $product['id'] ?>">MOQ/দাম বদলান</a></div></td>
      </tr>
     <?php endforeach; ?>
     <?php if (!$products): ?><tr><td colspan="7" class="text-center py-4">এখনো কোনো বিজ্ঞাপন নেই।</td></tr><?php endif; ?>
    </tbody>
   </table>
  </div>
- <h2 class="h4 mt-5">ক্রেতার আগ্রহ</h2>
+ <?= mp_pagination_markup($productPagination['page'], $productPagination['page_count'], 'product_page') ?>
+ <h2 class="h4 mt-5" id="inquiries">ক্রেতার আগ্রহ</h2>
  <div class="table-responsive admin-table mt-3">
   <table class="table align-middle mb-0">
    <thead><tr><th>পণ্য</th><th>ক্রেতা</th><th>ফোন</th><th>পরিমাণ</th><th>বার্তা</th><th>তারিখ</th></tr></thead>
@@ -46,5 +59,6 @@ require __DIR__ . '/header.php';
    </tbody>
   </table>
  </div>
+  <?= mp_pagination_markup($inquiryPagination['page'], $inquiryPagination['page_count'], 'inquiry_page') ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

@@ -1,5 +1,3 @@
-USE eksathe_bangladesh;
-
 CREATE TABLE IF NOT EXISTS addresses (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT UNSIGNED NOT NULL,
@@ -86,3 +84,4 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   INDEX idx_audit_logs_actor (actor_user_id,created_at),
   CONSTRAINT fk_audit_logs_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET NAMES utf8mb4;

@@ -71,6 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $stmt = $pdo->prepare('INSERT INTO mp_inquiries(product_id,buyer_user_id,buyer_name,buyer_phone,quantity,message) VALUES(?,?,?,?,?,?)');
                     $stmt->execute([$product['id'], $inquiryUser['id'], $name, $phone, $quantity, $message]);
+                    $inquiryId = (int) $pdo->lastInsertId();
+                    mp_notify((int) $product['seller_id'], (int) $inquiryUser['id'], 'inquiry', 'নতুন পণ্য ইনকোয়ারি', $name . ' আপনার পণ্য সম্পর্কে জানতে চেয়েছেন।', 'my-listings.php#inquiries', 'inquiry', $inquiryId);
                     $pdo->commit();
                     flash('success', 'আপনার আগ্রহের তথ্য বিক্রেতার কাছে পাঠানো হয়েছে।');
                     redirect('product.php?id=' . (int) $product['id']);
@@ -90,8 +92,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $eligibleOrders = [];
 $success = flash('success');
-$productReviewsStmt = db()->prepare('SELECT r.*,u.full_name AS buyer_name FROM mp_product_reviews r JOIN users u ON u.id=r.buyer_id WHERE r.product_id=? ORDER BY r.created_at DESC LIMIT 50');
-$productReviewsStmt->execute([$product['id']]);
+$reviewCountStmt = db()->prepare('SELECT COUNT(*) FROM mp_product_reviews WHERE product_id=?');
+$reviewCountStmt->execute([(int) $product['id']]);
+$reviewPagination = mp_page_state((int) $reviewCountStmt->fetchColumn(), 10, 'review_page');
+$productReviewsStmt = db()->prepare('SELECT r.*,u.full_name AS buyer_name FROM mp_product_reviews r JOIN users u ON u.id=r.buyer_id WHERE r.product_id=? ORDER BY r.created_at DESC LIMIT ? OFFSET ?');
+$productReviewsStmt->bindValue(1, (int) $product['id'], PDO::PARAM_INT);
+$productReviewsStmt->bindValue(2, $reviewPagination['per_page'], PDO::PARAM_INT);
+$productReviewsStmt->bindValue(3, $reviewPagination['offset'], PDO::PARAM_INT);
+$productReviewsStmt->execute();
 $productReviews = $productReviewsStmt->fetchAll();
 if (current_user()) {
     $eligibleOrdersStmt = db()->prepare("SELECT o.id,o.order_number,oi.quantity FROM orders o JOIN order_items oi ON oi.order_id=o.id LEFT JOIN mp_product_reviews r ON r.order_id=o.id AND r.product_id=oi.product_id WHERE o.user_id=? AND o.status='completed' AND oi.product_id=? AND r.id IS NULL ORDER BY o.created_at DESC");
@@ -105,11 +113,11 @@ require __DIR__ . '/header.php';
 <div class="container py-5">
  <div class="row g-5">
   <div class="col-lg-6">
-   <?php if ($product['image_path']): ?>
-    <img class="mp-detail-img" src="../<?= e($product['image_path']) ?>" alt="<?= e($product['title']) ?>">
-   <?php else: ?>
-    <div class="mp-detail-placeholder">📦</div>
-   <?php endif; ?>
+   <?php $image = mp_product_image($product); ?>
+   <div class="mp-product-image-wrap">
+    <img class="mp-detail-img" src="../<?= e($image['path']) ?>" alt="<?= e($product['title']) ?>">
+    <?php if ($image['is_sample']): ?><span class="mp-image-sample-label"><?= e($image['label']) ?></span><?php endif; ?>
+   </div>
   </div>
   <div class="col-lg-6">
    <span class="mp-tag"><?= e($product['category']) ?></span>
@@ -197,11 +205,12 @@ require __DIR__ . '/header.php';
     <?php if (!$productReviews): ?><p class="text-muted">এখনো কোনো মতামত নেই।</p><?php else: ?>
      <div class="vstack gap-3"><?php foreach ($productReviews as $review): ?><article class="border rounded p-3"><div class="d-flex justify-content-between gap-2"><strong><?= e($review['buyer_name']) ?> <span class="badge text-bg-success">যাচাইকৃত ক্রেতা</span></strong><span class="text-warning"><?= str_repeat('★', (int) $review['rating']) ?><?= str_repeat('☆', 5 - (int) $review['rating']) ?></span></div><p class="mb-1 mt-2"><?= nl2br(e($review['review_text'])) ?></p><small class="text-muted"><?= e(date('d/m/Y', strtotime($review['created_at']))) ?></small><?php if ($review['seller_reply'] !== null): ?><div class="bg-light rounded p-2 mt-3"><strong>বিক্রেতার উত্তর</strong><p class="mb-0"><?= nl2br(e($review['seller_reply'])) ?></p></div><?php endif; ?></article><?php endforeach; ?></div>
     <?php endif; ?>
+    <?= mp_pagination_markup($reviewPagination['page'], $reviewPagination['page_count'], 'review_page') ?>
    </section>
   </div>
  </div>
 </div>
-<script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const wholesaleQuantity = document.getElementById('wholesaleQuantity');
 const wholesaleUnitPrice = document.getElementById('wholesaleUnitPrice');
 const wholesaleTotal = document.getElementById('wholesaleTotal');

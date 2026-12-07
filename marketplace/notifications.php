@@ -32,8 +32,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT id,title,body,link,read_at,created_at FROM mp_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100');
-$stmt->execute([$user['id']]);
+$countStmt = db()->prepare('SELECT COUNT(*) FROM mp_notifications WHERE user_id=?');
+$countStmt->execute([(int) $user['id']]);
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT id,title,body,link,read_at,created_at FROM mp_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $notifications = $stmt->fetchAll();
 $pageTitle = 'নোটিশ';
 require __DIR__ . '/header.php';
@@ -52,5 +58,6 @@ require __DIR__ . '/header.php';
    <?php endforeach; ?>
   </div>
  <?php endif; ?>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

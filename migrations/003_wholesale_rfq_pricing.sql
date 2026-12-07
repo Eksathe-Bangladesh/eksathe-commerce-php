@@ -1,5 +1,3 @@
-USE eksathe_bangladesh;
-
 CREATE TABLE IF NOT EXISTS mp_product_wholesale_pricing (
   product_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
   minimum_order_quantity INT UNSIGNED NOT NULL DEFAULT 1,
@@ -56,3 +54,4 @@ CREATE TABLE IF NOT EXISTS mp_wholesale_quotes (
   CONSTRAINT fk_mp_wholesale_quote_product FOREIGN KEY (product_id) REFERENCES mp_products(id) ON DELETE RESTRICT,
   CONSTRAINT fk_mp_wholesale_quote_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET NAMES utf8mb4;

@@ -136,7 +136,7 @@ require __DIR__ . '/header.php';
  </div>
 </div>
 <?php if ($sellerProducts && $user && !$isBuyer): ?>
-<script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const quoteProduct = document.getElementById('quoteProduct');
 const quoteQuantity = <?= (int) $rfq['quantity'] ?>;
 const quoteUnitPrice = document.getElementById('quoteUnitPrice');

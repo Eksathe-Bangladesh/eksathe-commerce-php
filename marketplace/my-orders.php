@@ -39,8 +39,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT o.*,COALESCE(ocd.discount_amount,0) AS coupon_discount,seller.full_name AS seller_name,(SELECT SUM(batch.subtotal-COALESCE(batch_coupon.discount_amount,0)) FROM orders batch LEFT JOIN mp_order_coupon_discounts batch_coupon ON batch_coupon.order_id=batch.id WHERE batch.checkout_group_id=o.checkout_group_id) AS checkout_total FROM orders o LEFT JOIN mp_order_coupon_discounts ocd ON ocd.order_id=o.id JOIN users seller ON seller.id=o.seller_id WHERE o.user_id=? ORDER BY o.created_at DESC LIMIT 100');
-$stmt->execute([$user['id']]);
+$countStmt = db()->prepare('SELECT COUNT(*) FROM orders WHERE user_id=?');
+$countStmt->execute([(int) $user['id']]);
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT o.*,COALESCE(ocd.discount_amount,0) AS coupon_discount,seller.full_name AS seller_name,(SELECT SUM(batch.subtotal-COALESCE(batch_coupon.discount_amount,0)) FROM orders batch LEFT JOIN mp_order_coupon_discounts batch_coupon ON batch_coupon.order_id=batch.id WHERE batch.checkout_group_id=o.checkout_group_id) AS checkout_total FROM orders o LEFT JOIN mp_order_coupon_discounts ocd ON ocd.order_id=o.id JOIN users seller ON seller.id=o.seller_id WHERE o.user_id=? ORDER BY o.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $orders = $stmt->fetchAll();
 $statusLabels = mp_order_status_labels();
 $paymentLabels = mp_payment_labels();
@@ -63,6 +69,7 @@ require __DIR__ . '/header.php';
       <div class="text-end"><span class="badge text-bg-success"><?= e($statusLabels[$order['status']] ?? $order['status']) ?></span><div class="fw-bold mt-1">৳<?= number_format(max(0, (float) $order['subtotal'] - (float) ($order['coupon_discount'] ?? 0)), 2) ?></div><?php if ((float) ($order['coupon_discount'] ?? 0) > 0): ?><small class="text-muted">Coupon ছাড় ৳<?= number_format((float) $order['coupon_discount'], 2) ?></small><?php endif; ?></div>
      </div>
      <p class="mt-3 mb-2">পেমেন্ট: <?= e($paymentLabels[$order['payment_method']] ?? $order['payment_method']) ?> · <?= e(['not_required' => 'COD', 'pending' => 'যাচাই অপেক্ষমাণ', 'verified' => 'যাচাইকৃত', 'rejected' => 'যাচাই হয়নি'][$order['payment_status']] ?? $order['payment_status']) ?><?php if ($order['payment_method'] !== 'cod'): ?> · সব বিক্রেতার অর্ডারসহ checkout মোট ৳<?= number_format((float) $order['checkout_total'], 2) ?><?php endif; ?></p>
+     <?php if ($order['payment_method'] === 'bkash' && in_array($order['payment_status'], ['pending', 'rejected'], true)): ?><p class="small text-muted">বিকাশ Send Money নম্বর: <?= e(MP_BKASH_NUMBER) ?> · checkout-এ পরিশোধযোগ্য ৳<?= number_format((float) $order['checkout_total'], 2) ?>। TrxID যাচাইয়ের পর অর্ডার নিশ্চিত হবে।</p><?php endif; ?>
      <?php if ($order['transaction_id']): ?><p class="small">TrxID: <?= e($order['transaction_id']) ?></p><?php endif; ?>
      <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-sm btn-outline-success" href="invoice.php?id=<?= (int) $order['id'] ?>">ইনভয়েস দেখুন/প্রিন্ট</a>
@@ -83,7 +90,7 @@ require __DIR__ . '/header.php';
        <input type="hidden" name="_csrf" value="<?= e(mp_csrf()) ?>">
        <input type="hidden" name="action" value="resubmit_payment">
        <input type="hidden" name="order_id" value="<?= (int) $order['id'] ?>">
-       <div class="col-md-3"><label class="form-label" for="method<?= (int) $order['id'] ?>">পেমেন্ট পদ্ধতি</label><select class="form-select" id="method<?= (int) $order['id'] ?>" name="payment_method" required><?php if (MP_BKASH_NUMBER !== ''): ?><option value="bkash">বিকাশ</option><?php endif; ?><?php if (MP_NAGAD_NUMBER !== ''): ?><option value="nagad">নগদ</option><?php endif; ?></select></div>
+       <div class="col-md-3"><label class="form-label" for="method<?= (int) $order['id'] ?>">পেমেন্ট পদ্ধতি</label><select class="form-select" id="method<?= (int) $order['id'] ?>" name="payment_method" required><?php if (MP_BKASH_NUMBER !== ''): ?><option value="bkash">বিকাশ</option><?php endif; ?></select></div>
        <div class="col-md-5"><label class="form-label" for="trx<?= (int) $order['id'] ?>">নতুন TrxID</label><input class="form-control" id="trx<?= (int) $order['id'] ?>" name="transaction_id" maxlength="100" required></div>
        <div class="col-md-4 d-flex align-items-end"><button class="btn btn-outline-success" type="submit">পেমেন্ট তথ্য আবার পাঠান</button></div>
       </form>
@@ -92,5 +99,6 @@ require __DIR__ . '/header.php';
    <?php endforeach; ?>
   </div>
  <?php endif; ?>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

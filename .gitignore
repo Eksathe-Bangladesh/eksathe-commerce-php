@@ -1,0 +1,9 @@
+.env
+config.local.php
+/backup.sql
+marketplace/assets/payments/bkash-bangla-qr.jpeg
+uploads/*
+!uploads/.gitkeep
+storage/backups/*
+!storage/backups/.htaccess
+!storage/backups/.gitkeep

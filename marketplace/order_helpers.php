@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/helpers.php';
 
+function mp_notify(int $userId, ?int $actorId, string $type, string $title, string $body, string $link, string $entityType, int $entityId): void {
+    $stmt = db()->prepare('INSERT INTO mp_notifications (user_id,actor_id,notification_type,title,body,link,entity_type,entity_id) VALUES (?,?,?,?,?,?,?,?)');
+    $stmt->execute([$userId, $actorId, $type, $title, $body, $link, $entityType, $entityId]);
+}
+
 function mp_order_is_admin(array $user): bool {
     return in_array($user['role'] ?? '', ['super_admin', 'management_admin', 'board_admin', 'compliance_admin', 'documentation_admin', 'system_admin', 'finance_admin'], true);
 }
@@ -35,6 +40,17 @@ function mp_order_transitions(string $status): array {
     ][$status] ?? [];
 }
 
+function mp_notify_order_status_change(array $order, string $nextStatus, int $actorId): void {
+    $statusLabel = mp_order_status_labels()[$nextStatus] ?? $nextStatus;
+    $body = 'অর্ডার নম্বর ' . $order['order_number'] . ' — নতুন অবস্থা: ' . $statusLabel . '।';
+    if ((int) $order['user_id'] !== $actorId) {
+        mp_notify((int) $order['user_id'], $actorId, 'order_status', 'অর্ডারের অবস্থা হালনাগাদ', $body, 'my-orders.php', 'order', (int) $order['id']);
+    }
+    if ((int) $order['seller_id'] !== $actorId) {
+        mp_notify((int) $order['seller_id'], $actorId, 'order_status', 'অর্ডারের অবস্থা হালনাগাদ', $body, 'seller-orders.php', 'order', (int) $order['id']);
+    }
+}
+
 function mp_coupon_discount(array $coupon, float $subtotal): float {
     if ($subtotal < (float) $coupon['minimum_subtotal']) {
         throw new DomainException('এই coupon ব্যবহার করতে অর্ডারের ন্যূনতম মূল্য পূরণ হয়নি।');
@@ -67,6 +83,8 @@ function mp_place_orders(int $userId, array $address, string $paymentMethod, ?st
     }
     if ($paymentMethod === 'cod') {
         $transactionId = null;
+    } elseif ($transactionId !== null) {
+        $transactionId = strtoupper(trim($transactionId));
     }
     if ($paymentMethod === 'bkash' && MP_BKASH_NUMBER === '' || $paymentMethod === 'nagad' && MP_NAGAD_NUMBER === '') {
         throw new DomainException('এই মুহূর্তে নির্বাচিত মোবাইল পেমেন্ট পদ্ধতিটি কনফিগার করা নেই।');
@@ -130,6 +148,22 @@ function mp_place_orders(int $userId, array $address, string $paymentMethod, ?st
         }
 
         $checkoutGroupId = bin2hex(random_bytes(16));
+        if ($transactionId !== null) {
+            $stmt = $pdo->prepare('SELECT checkout_group_id FROM orders WHERE transaction_id=? LIMIT 1');
+            $stmt->execute([$transactionId]);
+            if ($stmt->fetchColumn() !== false) {
+                throw new DomainException('এই TrxID আগে ব্যবহার করা হয়েছে। নতুন TrxID দিন।');
+            }
+            try {
+                $stmt = $pdo->prepare('INSERT INTO mp_payment_transactions (transaction_id,checkout_group_id,user_id,payment_method) VALUES (?,?,?,?)');
+                $stmt->execute([$transactionId, $checkoutGroupId, $userId, $paymentMethod]);
+            } catch (PDOException $exception) {
+                if ((string) $exception->getCode() === '23000') {
+                    throw new DomainException('এই TrxID আগে ব্যবহার করা হয়েছে। নতুন TrxID দিন।');
+                }
+                throw $exception;
+            }
+        }
         $createdOrders = [];
         $discountRemainingCents = (int) round($couponDiscount * 100);
         $sellerCount = count($bySeller);
@@ -181,6 +215,14 @@ function mp_place_orders(int $userId, array $address, string $paymentMethod, ?st
 
             $stmt = $pdo->prepare('INSERT INTO order_status_history (order_id,previous_status,new_status,changed_by,note) VALUES (?,NULL,\'pending\',?,?)');
             $stmt->execute([$orderId, $userId, 'অর্ডার তৈরি হয়েছে।']);
+            mp_write_order_audit($pdo, $userId, 'order_created', $orderId, [
+                'order_number' => $orderNumber,
+                'checkout_group_id' => $checkoutGroupId,
+                'subtotal' => $subtotal,
+                'payment_method' => $paymentMethod,
+            ]);
+            mp_notify($sellerId, $userId, 'order_created', 'নতুন অর্ডার এসেছে', 'অর্ডার নম্বর ' . $orderNumber . ' আপনার কাছে এসেছে।', 'seller-orders.php', 'order', $orderId);
+            mp_notify($userId, null, 'order_created', 'অর্ডার জমা হয়েছে', 'অর্ডার নম্বর ' . $orderNumber . ' জমা হয়েছে; পরবর্তী অবস্থা আমার অর্ডারে দেখুন।', 'my-orders.php', 'order', $orderId);
             $createdOrders[] = $orderNumber;
         }
 
@@ -278,15 +320,14 @@ function mp_transition_order(int $orderId, array $actor, string $nextStatus): vo
                     $stmt = $pdo->prepare('INSERT INTO order_status_history (order_id,previous_status,new_status,changed_by,note) VALUES (?,\'pending\',\'cancelled\',?,?)');
                     $note = $isAdmin ? 'অ্যাডমিনের মাধ্যমে checkout বাতিল হয়েছে।' : 'ক্রেতার অনুরোধে সম্পূর্ণ checkout বাতিল হয়েছে।';
                     $stmt->execute([$groupOrder['id'], $actor['id'], $note]);
-                    if ($isAdmin) {
-                        mp_write_order_audit($pdo, (int) $actor['id'], 'order_status_changed', (int) $groupOrder['id'], [
-                            'order_number' => $groupOrder['order_number'],
-                            'from' => 'pending',
-                            'to' => 'cancelled',
-                            'checkout_group_id' => $checkoutGroupId,
-                            'payment_status' => $groupOrder['payment_status'],
-                        ]);
-                    }
+                    mp_write_order_audit($pdo, (int) $actor['id'], 'order_status_changed', (int) $groupOrder['id'], [
+                        'order_number' => $groupOrder['order_number'],
+                        'from' => 'pending',
+                        'to' => 'cancelled',
+                        'checkout_group_id' => $checkoutGroupId,
+                        'payment_status' => $groupOrder['payment_status'],
+                    ]);
+                    mp_notify_order_status_change($groupOrder, 'cancelled', (int) $actor['id']);
                 }
                 $pdo->commit();
                 return;
@@ -316,14 +357,14 @@ function mp_transition_order(int $orderId, array $actor, string $nextStatus): vo
         $stmt = $pdo->prepare('INSERT INTO order_status_history (order_id,previous_status,new_status,changed_by,note) VALUES (?,?,?,?,?)');
         $stmt->execute([$orderId, $order['status'], $nextStatus, $actor['id'], $statusNote]);
 
-        if ($isAdmin) {
-            mp_write_order_audit($pdo, (int) $actor['id'], 'order_status_changed', $orderId, [
-                'order_number' => $order['order_number'],
-                'from' => $order['status'],
-                'to' => $nextStatus,
-                'payment_status' => $order['payment_status'],
-            ]);
-        }
+        mp_write_order_audit($pdo, (int) $actor['id'], 'order_status_changed', $orderId, [
+            'order_number' => $order['order_number'],
+            'from' => $order['status'],
+            'to' => $nextStatus,
+            'payment_status' => $order['payment_status'],
+        ]);
+        $order['id'] = $orderId;
+        mp_notify_order_status_change($order, $nextStatus, (int) $actor['id']);
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {
@@ -346,7 +387,7 @@ function mp_verify_order_payment(int $orderId, array $actor, string $paymentStat
         if (!$checkoutGroupId) {
             throw new DomainException('এই অর্ডারের কোনো যাচাই অপেক্ষমাণ মোবাইল পেমেন্ট নেই।');
         }
-        $stmt = $pdo->prepare('SELECT id,order_number,checkout_group_id,payment_method,payment_status,transaction_id,status FROM orders WHERE checkout_group_id=? ORDER BY id FOR UPDATE');
+        $stmt = $pdo->prepare('SELECT id,order_number,checkout_group_id,user_id,seller_id,payment_method,payment_status,transaction_id,status FROM orders WHERE checkout_group_id=? ORDER BY id FOR UPDATE');
         $stmt->execute([$checkoutGroupId]);
         $groupOrders = $stmt->fetchAll();
         $order = null;
@@ -382,6 +423,12 @@ function mp_verify_order_payment(int $orderId, array $actor, string $paymentStat
             'checkout_total' => $checkoutTotal,
             'transaction_id' => $order['transaction_id'],
         ]);
+        $paymentTitle = $paymentStatus === 'verified' ? 'মোবাইল পেমেন্ট যাচাই হয়েছে' : 'মোবাইল পেমেন্ট যাচাই হয়নি';
+        $paymentBody = 'অর্ডার নম্বর ' . $order['order_number'] . ' — ' . ($paymentStatus === 'verified' ? 'অ্যাডমিন পেমেন্ট যাচাই করেছেন।' : 'TrxID মিলেনি; পেমেন্ট তথ্য আবার জমা দিন।');
+        mp_notify((int) $order['user_id'], (int) $actor['id'], 'payment_' . $paymentStatus, $paymentTitle, $paymentBody, 'my-orders.php', 'order', $orderId);
+        foreach ($groupOrders as $groupOrder) {
+            mp_notify((int) $groupOrder['seller_id'], (int) $actor['id'], 'payment_' . $paymentStatus, $paymentTitle, 'অর্ডার নম্বর ' . $groupOrder['order_number'] . ' — ' . ($paymentStatus === 'verified' ? 'ক্রেতার পেমেন্ট যাচাই হয়েছে।' : 'ক্রেতার পেমেন্ট যাচাই হয়নি।'), 'seller-orders.php', 'order', (int) $groupOrder['id']);
+        }
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {
@@ -392,6 +439,7 @@ function mp_verify_order_payment(int $orderId, array $actor, string $paymentStat
 }
 
 function mp_resubmit_order_payment(int $orderId, int $userId, string $paymentMethod, string $transactionId): void {
+    $transactionId = strtoupper(trim($transactionId));
     if (!in_array($paymentMethod, ['bkash', 'nagad'], true) || !preg_match('/^[A-Za-z0-9-]{4,100}$/', $transactionId)) {
         throw new DomainException('পেমেন্ট পদ্ধতি অথবা TrxID সঠিক নয়।');
     }
@@ -409,16 +457,43 @@ function mp_resubmit_order_payment(int $orderId, int $userId, string $paymentMet
         }
         $stmt = $pdo->prepare('SELECT id,status,payment_status FROM orders WHERE checkout_group_id=? ORDER BY id FOR UPDATE');
         $stmt->execute([$checkoutGroupId]);
-        foreach ($stmt->fetchAll() as $groupOrder) {
+        $groupOrders = $stmt->fetchAll();
+        foreach ($groupOrders as $groupOrder) {
             if ($groupOrder['status'] !== 'pending' || $groupOrder['payment_status'] !== 'rejected') {
                 throw new DomainException('শুধু বাতিল-চিহ্নিত পেমেন্টসহ অপেক্ষমাণ checkout-এর তথ্য আবার জমা দেওয়া যাবে।');
             }
+            if ($groupOrder['transaction_id'] === $transactionId) {
+                throw new DomainException('নতুন TrxID ব্যবহার করে আবার জমা দিন।');
+            }
+        }
+        $stmt = $pdo->prepare('SELECT checkout_group_id FROM orders WHERE transaction_id=? AND checkout_group_id<>? LIMIT 1');
+        $stmt->execute([$transactionId, $checkoutGroupId]);
+        if ($stmt->fetchColumn() !== false) {
+            throw new DomainException('এই TrxID আগে ব্যবহার করা হয়েছে। নতুন TrxID দিন।');
+        }
+        $stmt = $pdo->prepare('SELECT id FROM mp_payment_transactions WHERE transaction_id=? AND checkout_group_id<>? LIMIT 1 FOR UPDATE');
+        $stmt->execute([$transactionId, $checkoutGroupId]);
+        if ($stmt->fetchColumn() !== false) {
+            throw new DomainException('এই TrxID আগে ব্যবহার করা হয়েছে। নতুন TrxID দিন।');
+        }
+        try {
+            $stmt = $pdo->prepare('INSERT INTO mp_payment_transactions (transaction_id,checkout_group_id,user_id,payment_method) VALUES (?,?,?,?)');
+            $stmt->execute([$transactionId, $checkoutGroupId, $userId, $paymentMethod]);
+        } catch (PDOException $exception) {
+            if ((string) $exception->getCode() === '23000') {
+                throw new DomainException('এই TrxID আগে ব্যবহার করা হয়েছে। নতুন TrxID দিন।');
+            }
+            throw $exception;
         }
         $stmt = $pdo->prepare("UPDATE orders SET payment_method=?,payment_status='pending',transaction_id=?,payment_verified_by=NULL,payment_verified_at=NULL WHERE checkout_group_id=? AND user_id=? AND status='pending' AND payment_status='rejected'");
         $stmt->execute([$paymentMethod, $transactionId, $checkoutGroupId, $userId]);
         if ($stmt->rowCount() < 1) {
             throw new DomainException('পেমেন্ট তথ্য হালনাগাদ করা যায়নি।');
         }
+        mp_write_order_audit($pdo, $userId, 'order_payment_resubmitted', $orderId, [
+            'checkout_group_id' => $checkoutGroupId,
+            'payment_method' => $paymentMethod,
+        ]);
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {

@@ -120,9 +120,16 @@ $stmt->bindValue(2, $requestOffset, PDO::PARAM_INT);
 $stmt->execute();
 $publicRequests = $stmt->fetchAll();
 $userRequests = [];
+$userRequestPagination = mp_page_state(0, 10, 'my_request_page');
 if ($user) {
-    $stmt = $pdo->prepare('SELECT id,request_type,product_name,quantity,unit,target_price,location,delivery_location,phone,details,status,created_at,is_public FROM mp_wholesale_requests WHERE user_id=? ORDER BY created_at DESC LIMIT 10');
-    $stmt->execute([$user['id']]);
+    $countStmt = $pdo->prepare('SELECT COUNT(*) FROM mp_wholesale_requests WHERE user_id=?');
+    $countStmt->execute([(int) $user['id']]);
+    $userRequestPagination = mp_page_state((int) $countStmt->fetchColumn(), 10, 'my_request_page');
+    $stmt = $pdo->prepare('SELECT id,request_type,product_name,quantity,unit,target_price,location,delivery_location,phone,details,status,created_at,is_public FROM mp_wholesale_requests WHERE user_id=? ORDER BY created_at DESC LIMIT ? OFFSET ?');
+    $stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+    $stmt->bindValue(2, $userRequestPagination['per_page'], PDO::PARAM_INT);
+    $stmt->bindValue(3, $userRequestPagination['offset'], PDO::PARAM_INT);
+    $stmt->execute();
     $userRequests = $stmt->fetchAll();
 }
 
@@ -274,6 +281,7 @@ require __DIR__ . '/header.php';
       <?php endforeach; ?>
             <p class="wholesale-empty d-none" id="noMatchingRequests">এই বিভাগে কোনো অনুরোধ নেই।</p>
      </div>
+     <?= mp_pagination_markup($userRequestPagination['page'], $userRequestPagination['page_count'], 'my_request_page') ?>
     <?php endif; ?>
    </section>
    <section class="wholesale-status-guide mt-3">
@@ -288,7 +296,7 @@ require __DIR__ . '/header.php';
   </aside>
  </div>
 </div>
-<script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const requestButtons = [...document.querySelectorAll('.wholesale-stat-button')];
 const requestDetails = document.getElementById('publicRequestDetails');
 const requestRows = [...document.querySelectorAll('.public-request-row')];

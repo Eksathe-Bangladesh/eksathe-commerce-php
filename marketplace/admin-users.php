@@ -44,8 +44,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $searchValue = $_GET['q'] ?? '';
 $search = is_string($searchValue) ? trim($searchValue) : '';
 $searchPattern = $search !== '' ? '%' . $search . '%' : null;
-$stmt = db()->prepare("SELECT id,full_name,email,phone,role,status,created_at FROM users WHERE (? IS NULL OR full_name LIKE ? OR email LIKE ? OR phone LIKE ?) ORDER BY created_at DESC LIMIT 300");
-$stmt->execute([$searchPattern, $searchPattern, $searchPattern, $searchPattern]);
+$countStmt = db()->prepare('SELECT COUNT(*) FROM users WHERE (? IS NULL OR full_name LIKE ? OR email LIKE ? OR phone LIKE ?)');
+$countStmt->execute([$searchPattern, $searchPattern, $searchPattern, $searchPattern]);
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 25);
+$stmt = db()->prepare("SELECT id,full_name,email,phone,role,status,created_at FROM users WHERE (? IS NULL OR full_name LIKE ? OR email LIKE ? OR phone LIKE ?) ORDER BY created_at DESC LIMIT ? OFFSET ?");
+$stmt->bindValue(1, $searchPattern, $searchPattern === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+$stmt->bindValue(2, $searchPattern, $searchPattern === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+$stmt->bindValue(3, $searchPattern, $searchPattern === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+$stmt->bindValue(4, $searchPattern, $searchPattern === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+$stmt->bindValue(5, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(6, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $users = $stmt->fetchAll();
 $pageTitle = 'ব্যবহারকারী পরিচালনা';
 require __DIR__ . '/header.php';
@@ -62,5 +71,6 @@ require __DIR__ . '/header.php';
   </td></tr><?php endforeach; ?>
   <?php if (!$users): ?><tr><td colspan="6" class="text-center">কোনো ব্যবহারকারী পাওয়া যায়নি।</td></tr><?php endif; ?>
  </tbody></table></div>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

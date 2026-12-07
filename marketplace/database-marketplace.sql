@@ -1,4 +1,5 @@
-USE eksathe_bangladesh;
+SET NAMES utf8mb4;
+
 CREATE TABLE IF NOT EXISTS mp_products (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  seller_id BIGINT UNSIGNED NOT NULL,
@@ -61,27 +62,27 @@ VALUES ('নমুনা বিক্রেতা','marketplace-sample@demo.inva
 SET @sample_seller_id = (SELECT id FROM users WHERE email='marketplace-sample@demo.invalid' LIMIT 1);
 
 INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status)
-SELECT @sample_seller_id,'ওয়্যারলেস হেডফোন','পরিষ্কার শব্দ, আরামদায়ক কুশন এবং দীর্ঘ ব্যাটারি ব্যাকআপসহ দৈনন্দিন ব্যবহারের হেডফোন।','ইলেকট্রনিক্স',1850,'টি',18,'ঢাকা','00000000000',NULL,'approved'
+SELECT @sample_seller_id,'ওয়্যারলেস হেডফোন','পরিষ্কার শব্দ, আরামদায়ক কুশন এবং দীর্ঘ ব্যাটারি ব্যাকআপসহ দৈনন্দিন ব্যবহারের হেডফোন।','ইলেকট্রনিক্স',1850,'টি',18,'ঢাকা','00000000000','marketplace/assets/product-images/listings/demo-product-p050.jpg','approved'
 WHERE @sample_seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mp_products WHERE seller_id=@sample_seller_id AND title='ওয়্যারলেস হেডফোন');
 
 INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status)
-SELECT @sample_seller_id,'ক্যানভাস কাঁধের ব্যাগ','টেকসই কাপড়ের তৈরি হালকা ব্যাগ। বই, ল্যাপটপ ও দৈনন্দিন জিনিস বহনে উপযোগী।','ফ্যাশন ও পোশাক',1450,'টি',12,'চট্টগ্রাম','00000000000',NULL,'approved'
+SELECT @sample_seller_id,'ক্যানভাস কাঁধের ব্যাগ','টেকসই কাপড়ের তৈরি হালকা ব্যাগ। বই, ল্যাপটপ ও দৈনন্দিন জিনিস বহনে উপযোগী।','ফ্যাশন ও পোশাক',1450,'টি',12,'চট্টগ্রাম','00000000000','marketplace/assets/product-images/listings/demo-product-p017.jpg','approved'
 WHERE @sample_seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mp_products WHERE seller_id=@sample_seller_id AND title='ক্যানভাস কাঁধের ব্যাগ');
 
 INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status)
-SELECT @sample_seller_id,'কাঠের পড়ার টেবিল','মজবুত কাঠের তৈরি কমপ্যাক্ট পড়ার টেবিল। বাসা ও ছোট অফিসে সহজে ব্যবহার করা যায়।','ঘর ও আসবাবপত্র',6800,'টি',4,'রাজশাহী','00000000000',NULL,'approved'
+SELECT @sample_seller_id,'কাঠের পড়ার টেবিল','মজবুত কাঠের তৈরি কমপ্যাক্ট পড়ার টেবিল। বাসা ও ছোট অফিসে সহজে ব্যবহার করা যায়।','ঘর ও আসবাবপত্র',6800,'টি',4,'রাজশাহী','00000000000','marketplace/assets/product-images/listings/sample-wooden-reading-table.jpg','approved'
 WHERE @sample_seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mp_products WHERE seller_id=@sample_seller_id AND title='কাঠের পড়ার টেবিল');
 
 INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status)
-SELECT @sample_seller_id,'অফিস নোটবুকের সেট','পরিকল্পনা, হিসাব ও নোট নেওয়ার জন্য মানসম্মত কাগজের নোটবুকের ব্যবহারিক সেট।','অফিস ও স্টেশনারি',350,'সেট',40,'ঢাকা','00000000000',NULL,'approved'
+SELECT @sample_seller_id,'অফিস নোটবুকের সেট','পরিকল্পনা, হিসাব ও নোট নেওয়ার জন্য মানসম্মত কাগজের নোটবুকের ব্যবহারিক সেট।','অফিস ও স্টেশনারি',350,'সেট',40,'ঢাকা','00000000000','marketplace/assets/product-images/listings/demo-product-p036.jpg','approved'
 WHERE @sample_seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mp_products WHERE seller_id=@sample_seller_id AND title='অফিস নোটবুকের সেট');
 
 INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status)
-SELECT @sample_seller_id,'বাংলা গল্পের বইয়ের সংকলন','পাঠাভ্যাস ও উপহার দেওয়ার জন্য নির্বাচিত বাংলা গল্পের বইয়ের আকর্ষণীয় সংকলন।','বই ও মিডিয়া',900,'সেট',15,'খুলনা','00000000000',NULL,'approved'
+SELECT @sample_seller_id,'বাংলা গল্পের বইয়ের সংকলন','পাঠাভ্যাস ও উপহার দেওয়ার জন্য নির্বাচিত বাংলা গল্পের বইয়ের আকর্ষণীয় সংকলন।','বই ও মিডিয়া',900,'সেট',15,'খুলনা','00000000000','marketplace/assets/product-images/listings/demo-product-p046.jpg','approved'
 WHERE @sample_seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mp_products WHERE seller_id=@sample_seller_id AND title='বাংলা গল্পের বইয়ের সংকলন');
 
 INSERT INTO mp_products (seller_id,title,description,category,price,unit,stock,location,contact_phone,image_path,status)
-SELECT @sample_seller_id,'স্টিলের পানির বোতল','পুনর্ব্যবহারযোগ্য স্টিলের বোতল। অফিস, ভ্রমণ ও দৈনন্দিন ব্যবহারের জন্য উপযোগী।','ঘর ও আসবাবপত্র',450,'টি',25,'সিলেট','00000000000',NULL,'approved'
+SELECT @sample_seller_id,'স্টিলের পানির বোতল','পুনর্ব্যবহারযোগ্য স্টিলের বোতল। অফিস, ভ্রমণ ও দৈনন্দিন ব্যবহারের জন্য উপযোগী।','ঘর ও আসবাবপত্র',450,'টি',25,'সিলেট','00000000000','marketplace/assets/product-images/listings/demo-product-p022.jpg','approved'
 WHERE @sample_seller_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mp_products WHERE seller_id=@sample_seller_id AND title='স্টিলের পানির বোতল');
 
 INSERT INTO mp_wholesale_requests (user_id,request_type,product_name,quantity,unit,target_price,location,delivery_location,phone,details,status,is_public)

@@ -1,0 +1,51 @@
+name: Encoding safeguards
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  encoding:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql
+      - name: Lint PHP files
+        shell: bash
+        run: find . -path './.git' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Import database SQL as UTF-8
+        shell: bash
+        run: |
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root -e "CREATE DATABASE IF NOT EXISTS eksathe_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root eksathe_test -e "source schema.sql"
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root eksathe_test -e "source marketplace/database-marketplace.sql"
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root eksathe_test -e "source marketplace/upgrade-wholesale-visibility.sql"
+          for file in migrations/001_cart_wishlist.sql migrations/002_orders_checkout.sql migrations/003_wholesale_rfq_pricing.sql migrations/004_reviews_messaging_notifications.sql migrations/005_admin_coupons_categories.sql migrations/006_audit_log_compat.sql migrations/007_inquiry_rate_limit_index.sql migrations/008_demo_seed_tracking.sql migrations/009_utf8mb4_charset.sql migrations/010_auth_and_payment_safety.sql migrations/011_marketplace_query_indexes.sql; do
+            mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root eksathe_test -e "source $file"
+            mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root eksathe_test -e "source $file"
+          done
+          # This CI database intentionally opts in to seeded test accounts.
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root eksathe_test -e "source seed/seed_demo.sql"
+      - name: Test application behavior
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASS: ''
+          TEST_DB_NAME: eksathe_test
+        run: php tests/run.php

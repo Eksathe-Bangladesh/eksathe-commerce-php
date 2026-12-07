@@ -23,7 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$conversations = mp_user_conversations((int) $user['id']);
+$conversationCountStmt = db()->prepare('SELECT COUNT(*) FROM mp_conversation_threads WHERE buyer_id=? OR seller_id=?');
+$conversationCountStmt->execute([(int) $user['id'], (int) $user['id']]);
+$conversationPagination = mp_page_state((int) $conversationCountStmt->fetchColumn(), 20, 'conversation_page');
+$conversations = mp_user_conversations((int) $user['id'], $conversationPagination['per_page'], $conversationPagination['offset']);
 $threadId = filter_input(INPUT_GET, 'thread_id', FILTER_VALIDATE_INT);
 $thread = $threadId ? mp_user_thread((int) $threadId, (int) $user['id']) : null;
 if ($threadId && !$thread) {
@@ -50,6 +53,7 @@ require __DIR__ . '/header.php';
       <?php if ($conversation['last_message'] !== null): ?><div class="small text-body mt-1"><?= e(mb_substr($conversation['last_message'], 0, 80)) ?></div><?php endif; ?>
      </a>
     <?php endforeach; ?>
+    <?= mp_pagination_markup($conversationPagination['page'], $conversationPagination['page_count'], 'conversation_page') ?>
    </section>
   </aside>
   <section class="col-lg-8">
@@ -77,7 +81,7 @@ require __DIR__ . '/header.php';
  </div>
 </div>
 <?php if ($thread): ?>
-<script>
+<script nonce="<?= e(CSP_NONCE) ?>">
 const messageList = document.getElementById('messageList');
 const messageForm = document.getElementById('messageForm');
 const messageError = document.getElementById('messageError');

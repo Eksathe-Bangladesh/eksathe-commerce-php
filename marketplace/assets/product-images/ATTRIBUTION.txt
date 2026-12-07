@@ -1,0 +1,19 @@
+These locally stored category sample photos are from Unsplash and are used under the Unsplash License:
+https://unsplash.com/license
+
+Source photo IDs:
+- electronics.jpg: 1505740420928-5e560c06d30e
+- mobile-computers.jpg: 1511707171634-5f897ff02aa9
+- fashion.jpg: 1539109136881-3be0616acf4b
+- home-living.jpg: 1493663284031-b7e3aefcae8e
+- health-beauty.jpg: 1608248543803-ba4f8c70ae0b
+- construction.jpg: 1558618666-fcd25c85cd64
+- office-stationery.jpg: 1506784983877-45594efa4cbe
+- food-drink.jpg: 1547592180-85f173990554
+- books-media.jpg: 1516979187457-637abb4f9353
+- vehicles-parts.jpg: 1492144534655-ae79c964c9d7
+- other.jpg: 1494438639946-1ebd1d20bf85
+
+Category sample photos are category representatives, not photos of the individual item. Sellers must upload an actual product photo for new listings.
+
+The 60 public demo listings use locally stored, product-matched representative photos in the listings/ folder. These are illustrative stock photos, not photos of the demo seller's actual inventory. Photo authors, source pages, and licenses are listed in listings/UNSPLASH_CREDITS.txt and listings/COMMONS_CREDITS.txt.

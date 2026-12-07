@@ -52,18 +52,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT ci.product_id,ci.quantity,p.title,p.price,p.unit,p.stock,p.status,p.image_path FROM mp_cart_items ci JOIN mp_products p ON p.id=ci.product_id WHERE ci.user_id=? ORDER BY ci.created_at DESC');
-$stmt->execute([$user['id']]);
+$summaryStmt = db()->prepare("SELECT COUNT(*) AS item_count,COALESCE(SUM(CASE WHEN p.status='approved' AND p.stock>=ci.quantity THEN p.price*ci.quantity ELSE 0 END),0) AS subtotal,COALESCE(SUM(CASE WHEN p.status='approved' AND p.stock>=ci.quantity THEN 0 ELSE 1 END),0) AS invalid_count FROM mp_cart_items ci JOIN mp_products p ON p.id=ci.product_id WHERE ci.user_id=?");
+$summaryStmt->execute([(int) $user['id']]);
+$cartSummary = $summaryStmt->fetch();
+$pagination = mp_page_state((int) $cartSummary['item_count'], 20);
+$stmt = db()->prepare('SELECT ci.product_id,ci.quantity,p.title,p.price,p.unit,p.stock,p.status,p.image_path FROM mp_cart_items ci JOIN mp_products p ON p.id=ci.product_id WHERE ci.user_id=? ORDER BY ci.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $items = $stmt->fetchAll();
-$subtotal = 0.0;
-$canCheckout = true;
-foreach ($items as $item) {
-    if ($item['status'] === 'approved' && (int) $item['stock'] >= (int) $item['quantity']) {
-        $subtotal += (float) $item['price'] * (int) $item['quantity'];
-    } else {
-        $canCheckout = false;
-    }
-}
+$subtotal = (float) $cartSummary['subtotal'];
+$canCheckout = (int) $cartSummary['invalid_count'] === 0;
 
 $pageTitle = 'আমার কার্ট';
 require __DIR__ . '/header.php';
@@ -119,6 +119,7 @@ require __DIR__ . '/header.php';
     <tfoot><tr><th colspan="3" class="text-end">উপলভ্য পণ্যের আনুমানিক মোট</th><th colspan="2">৳<?= number_format($subtotal, 2) ?></th></tr></tfoot>
    </table>
   </div>
+  <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
   <div class="d-flex flex-wrap justify-content-end align-items-center gap-3 mt-3">
    <p class="text-muted small mb-0">এটি আনুমানিক হিসাব; মোবাইল পেমেন্ট হাতে যাচাই করা হয়।</p>
    <?php if ($canCheckout): ?><a class="btn btn-success btn-lg" href="checkout.php">চেকআউট করুন</a><?php else: ?><span class="text-danger small">চেকআউটের আগে অনুপলভ্য পণ্য বা পরিমাণ ঠিক করুন।</span><?php endif; ?>

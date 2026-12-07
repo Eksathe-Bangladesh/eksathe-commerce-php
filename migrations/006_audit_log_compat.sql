@@ -70,3 +70,4 @@ SET @add_actor_fk = IF(
 PREPARE add_actor_fk_stmt FROM @add_actor_fk;
 EXECUTE add_actor_fk_stmt;
 DEALLOCATE PREPARE add_actor_fk_stmt;
+SET NAMES utf8mb4;

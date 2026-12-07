@@ -23,8 +23,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$stmt = db()->prepare('SELECT o.*,COALESCE(ocd.discount_amount,0) AS coupon_discount,buyer.full_name AS buyer_name,(SELECT COUNT(*) FROM order_items oi WHERE oi.order_id=o.id) AS item_count FROM orders o LEFT JOIN mp_order_coupon_discounts ocd ON ocd.order_id=o.id JOIN users buyer ON buyer.id=o.user_id WHERE o.seller_id=? ORDER BY o.created_at DESC LIMIT 100');
-$stmt->execute([$user['id']]);
+$countStmt = db()->prepare('SELECT COUNT(*) FROM orders WHERE seller_id=?');
+$countStmt->execute([(int) $user['id']]);
+$pagination = mp_page_state((int) $countStmt->fetchColumn(), 20);
+$stmt = db()->prepare('SELECT o.*,COALESCE(ocd.discount_amount,0) AS coupon_discount,buyer.full_name AS buyer_name,(SELECT COUNT(*) FROM order_items oi WHERE oi.order_id=o.id) AS item_count FROM orders o LEFT JOIN mp_order_coupon_discounts ocd ON ocd.order_id=o.id JOIN users buyer ON buyer.id=o.user_id WHERE o.seller_id=? ORDER BY o.created_at DESC LIMIT ? OFFSET ?');
+$stmt->bindValue(1, (int) $user['id'], PDO::PARAM_INT);
+$stmt->bindValue(2, $pagination['per_page'], PDO::PARAM_INT);
+$stmt->bindValue(3, $pagination['offset'], PDO::PARAM_INT);
+$stmt->execute();
 $orders = $stmt->fetchAll();
 $statusLabels = mp_order_status_labels();
 $paymentLabels = mp_payment_labels();
@@ -75,5 +81,6 @@ require __DIR__ . '/header.php';
    </table>
   </div>
  <?php endif; ?>
+ <?= mp_pagination_markup($pagination['page'], $pagination['page_count']) ?>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

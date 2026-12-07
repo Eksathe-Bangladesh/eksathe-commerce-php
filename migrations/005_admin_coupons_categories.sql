@@ -1,5 +1,3 @@
-USE eksathe_bangladesh;
-
 CREATE TABLE IF NOT EXISTS mp_categories (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE,
@@ -66,3 +64,4 @@ CREATE TABLE IF NOT EXISTS mp_order_coupon_discounts (
   CONSTRAINT fk_mp_order_coupon_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   CONSTRAINT fk_mp_order_coupon_coupon FOREIGN KEY (coupon_id) REFERENCES mp_coupons(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET NAMES utf8mb4;

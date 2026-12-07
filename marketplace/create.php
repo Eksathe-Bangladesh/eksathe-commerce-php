@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (mb_strlen($form['title']) < 3 || mb_strlen($form['title']) > 180) $errors[] = 'পণ্যের নাম ৩–১৮০ অক্ষরের মধ্যে দিন।';
     if (mb_strlen($form['description']) < 20 || mb_strlen($form['description']) > 5000) $errors[] = 'বিবরণ ২০–৫০০০ অক্ষরের মধ্যে লিখুন।';
+    if (!isset($_FILES['image']) || ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) $errors[] = 'প্রকাশের জন্য পণ্যের বাস্তব ছবি আপলোড করুন।';
     if (!in_array($form['category'], mp_categories(), true)) $errors[] = 'সঠিক ক্যাটাগরি নির্বাচন করুন।';
     if ($price === false || $price <= 0 || $price > 9999999999.99) $errors[] = 'সঠিক একক মূল্য লিখুন।';
     if ($stock === false || $stock < 0 || $stock > 1000000000) $errors[] = 'মজুতের পরিমাণ সঠিক নয়।';
@@ -113,7 +114,7 @@ require __DIR__ . '/header.php';
   <?php foreach ([50, 200, 500] as $breakpoint): ?>
    <div class="col-md-3"><label class="form-label" for="price<?= $breakpoint ?>"><?= $breakpoint ?>+ একক মূল্য (৳)</label><input class="form-control" type="number" id="price<?= $breakpoint ?>" name="price_<?= $breakpoint ?>" min="0.01" step="0.01" value="<?= e($form['price_' . $breakpoint]) ?>" placeholder="আগের মূল্য"></div>
   <?php endforeach; ?>
-  <div class="col-12"><label class="form-label" for="image">পণ্যের ছবি (সর্বোচ্চ ৩ এমবি)</label><input type="file" id="image" class="form-control" name="image" accept="image/jpeg,image/png,image/webp"></div>
+  <div class="col-12"><label class="form-label" for="image">পণ্যের বাস্তব ছবি * (সর্বোচ্চ ৩ এমবি)</label><input type="file" id="image" class="form-control" name="image" accept="image/jpeg,image/png,image/webp" required></div>
   <div class="col-12"><button class="btn btn-success btn-lg" type="submit">যাচাইয়ের জন্য জমা দিন</button><a class="btn btn-outline-secondary btn-lg ms-2" href="index.php">বাতিল</a></div>
  </form>
 </div></div>
