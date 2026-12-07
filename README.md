@@ -64,7 +64,7 @@ Raw PHP ও MySQL দিয়ে তৈরি কেনাবেচা মার�
    নমুনা ক্যাটাগরি ও demo পণ্যের ছবির একমাত্র উৎস `marketplace/assets/product-images/`। ছবির উৎস, আলোকচিত্রী ও লাইসেন্সের তথ্য `marketplace/assets/product-images/listings/`-এর ক্রেডিট ফাইলগুলোতে আছে।
 5. প্রকল্পের ফোল্ডার থেকে স্থানীয় সার্ভার চালু করুন:
    ```bash
-   C:\xampp\php\php.exe -S 127.0.0.1:8000
+   C:\xampp\php\php.exe -S 127.0.0.1:8000 dev-router.php
    ```
 6. ব্রাউজারে `http://127.0.0.1:8000` খুলুন।
 
